@@ -23,9 +23,9 @@ interface MarkdownEditorProps {
 }
 
 const markdownHighlightStyle = HighlightStyle.define([
-  { tag: tags.heading1, fontSize: '1.5em', fontWeight: '700' },
-  { tag: tags.heading2, fontSize: '1.25em', fontWeight: '700' },
-  { tag: tags.heading3, fontSize: '1.1em', fontWeight: '600' },
+  { tag: tags.heading1, fontWeight: '700' },
+  { tag: tags.heading2, fontWeight: '700' },
+  { tag: tags.heading3, fontWeight: '600' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
