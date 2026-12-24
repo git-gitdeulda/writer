@@ -24,9 +24,10 @@ interface MarkdownEditorProps {
 }
 
 const markdownHighlightStyle = HighlightStyle.define([
-  { tag: tags.heading1, fontWeight: '700', color: '#b45309' },
+  { tag: tags.heading1, fontWeight: '700', color: '#f59e0b' },
   { tag: tags.heading2, fontWeight: '700', color: '#d97706' },
-  { tag: tags.heading3, fontWeight: '600', color: '#d97706' },
+  { tag: tags.heading3, fontWeight: '600', color: '#b45309' },
+  { tag: tags.heading4, fontWeight: '600', color: '#92400e' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
