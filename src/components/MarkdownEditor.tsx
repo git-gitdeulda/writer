@@ -140,7 +140,7 @@ export function MarkdownEditor({
       extensions: [
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
-        markdown(),
+        markdown({ addKeymap: false }),
         syntaxHighlighting(markdownHighlightStyle),
         EditorView.lineWrapping,
         placeholder('여기에 바로 글을 쓰기 시작하세요...'),
