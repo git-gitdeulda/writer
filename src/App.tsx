@@ -1,0 +1,599 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import {
+  Folder as FolderIcon,
+  FolderPlus,
+  FilePlus,
+  PanelLeft,
+  PanelRight,
+  Sun,
+  Moon,
+  Trash2,
+  Pencil,
+  Check,
+  Cloud,
+  CloudOff,
+  RefreshCw,
+  LogIn,
+  LogOut,
+  Eye,
+  AlignCenter,
+  Download,
+  Inbox,
+  BarChart2,
+  PenLine,
+} from 'lucide-react';
+import { db, ensureDefaultData, generateTimestampFilename } from './db';
+import { extractPreviewLine } from './utils/textStats';
+import { buildSigilXhtmlDocument, downloadXhtmlFile } from './utils/sigilExport';
+import { MarkdownEditor } from './components/MarkdownEditor';
+import { StatsPane } from './components/StatsPane';
+import { signInWithGoogle, signOutGoogle, isSignedIn } from './services/googleAuth';
+import { pushSheetToDrive, syncWithDrive } from './services/driveSync';
+
+type MobileTab = 'inbox' | 'folders' | 'editor' | 'stats';
+
+export function App() {
+  const [ready, setReady] = useState(false);
+  const [selectedFolderId, setSelectedFolderId] = useState<string>('inbox');
+  const [selectedSheetId, setSelectedSheetId] = useState<string | null>(null);
+  const [draftContent, setDraftContent] = useState<string>('');
+  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'syncing' | 'synced' | 'error'>('saved');
+  const [signedIn, setSignedIn] = useState<boolean>(() => isSignedIn());
+
+  // Layout & Theme state
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const [focusMode, setFocusMode] = useState(false);
+  const [typewriterMode, setTypewriterMode] = useState(false);
+  const [isDark, setIsDark] = useState(() => {
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+  });
+  const [goalChars, setGoalChars] = useState(2000);
+  const [mobileTab, setMobileTab] = useState<MobileTab>('editor');
+
+  // Inline rename state
+  const [renamingSheetId, setRenamingSheetId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+
+  const saveTimerRef = useRef<number | null>(null);
+
+  // Initialize DB & seed default data
+  useEffect(() => {
+    ensureDefaultData().then(async () => {
+      const latest = await db.sheets.orderBy('updatedAt').reverse().first();
+      if (latest) {
+        setSelectedFolderId(latest.folderId);
+        setSelectedSheetId(latest.id);
+        setDraftContent(latest.content);
+      }
+      setReady(true);
+    });
+  }, []);
+
+  // Sync dark class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
+
+  const folders = useLiveQuery(() => db.folders.orderBy('createdAt').toArray(), []) ?? [];
+  const sheets =
+    useLiveQuery(
+      () =>
+        db.sheets
+          .where('folderId')
+          .equals(selectedFolderId)
+          .reverse()
+          .sortBy('updatedAt'),
+      [selectedFolderId]
+    ) ?? [];
+
+  const handleSelectSheet = async (sheetId: string) => {
+    const sheet = await db.sheets.get(sheetId);
+    if (!sheet) return;
+    setSelectedSheetId(sheet.id);
+    setDraftContent(sheet.content);
+    setMobileTab('editor');
+  };
+
+  const handleCreateSheet = async (targetFolderId = selectedFolderId) => {
+    const now = Date.now();
+    const id = crypto.randomUUID();
+    const newSheet = {
+      id,
+      folderId: targetFolderId,
+      filename: generateTimestampFilename(new Date(now)),
+      content: '',
+      createdAt: now,
+      updatedAt: now,
+      syncStatus: 'local' as const,
+    };
+    await db.sheets.add(newSheet);
+    setSelectedFolderId(targetFolderId);
+    setSelectedSheetId(id);
+    setDraftContent('');
+    setMobileTab('editor');
+  };
+
+  const handleCreateFolder = async () => {
+    const name = window.prompt('새 폴더 이름을 입력하세요:');
+    if (!name || !name.trim()) return;
+    const now = Date.now();
+    const id = crypto.randomUUID();
+    await db.folders.add({
+      id,
+      name: name.trim(),
+      createdAt: now,
+      updatedAt: now,
+    });
+    setSelectedFolderId(id);
+  };
+
+  const handleDeleteSheet = async (sheetId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    await db.sheets.delete(sheetId);
+    if (selectedSheetId === sheetId) {
+      const remaining = await db.sheets
+        .where('folderId')
+        .equals(selectedFolderId)
+        .reverse()
+        .sortBy('updatedAt');
+      if (remaining.length > 0) {
+        setSelectedSheetId(remaining[0].id);
+        setDraftContent(remaining[0].content);
+      } else {
+        setSelectedSheetId(null);
+        setDraftContent('');
+      }
+    }
+  };
+
+  const handleCommitRename = async (sheetId: string) => {
+    const trimmed = renameValue.trim();
+    if (trimmed) {
+      const finalName = trimmed.endsWith('.md') ? trimmed : `${trimmed}.md`;
+      await db.sheets.update(sheetId, { filename: finalName, updatedAt: Date.now() });
+    }
+    setRenamingSheetId(null);
+  };
+
+  // 1-second debounced local IndexedDB save
+  const handleEditorChange = (newContent: string) => {
+    setDraftContent(newContent);
+    if (!selectedSheetId) return;
+
+    setSaveState('saving');
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+
+    const targetId = selectedSheetId;
+    saveTimerRef.current = window.setTimeout(async () => {
+      const now = Date.now();
+      await db.sheets.update(targetId, {
+        content: newContent,
+        updatedAt: now,
+        syncStatus: 'local',
+      });
+      setSaveState('saved');
+
+      if (isSignedIn() && navigator.onLine) {
+        const updated = await db.sheets.get(targetId);
+        if (updated) {
+          setSaveState('syncing');
+          pushSheetToDrive(updated)
+            .then(() => setSaveState('synced'))
+            .catch(() => setSaveState('error'));
+        }
+      }
+    }, 1000);
+  };
+
+  const handleGoogleSignIn = async () => {
+    try {
+      await signInWithGoogle();
+      setSignedIn(true);
+      setSaveState('syncing');
+      await syncWithDrive();
+      setSaveState('synced');
+    } catch (err) {
+      console.error(err);
+      setSaveState('error');
+    }
+  };
+
+  const handleGoogleSignOut = () => {
+    signOutGoogle();
+    setSignedIn(false);
+    setSaveState('saved');
+  };
+
+  const handleManualSync = async () => {
+    if (!isSignedIn()) return;
+    try {
+      setSaveState('syncing');
+      await syncWithDrive();
+      setSaveState('synced');
+    } catch (err) {
+      console.error(err);
+      setSaveState('error');
+    }
+  };
+
+  const handleExportSigil = (mergeFolder = false) => {
+    if (mergeFolder) {
+      const folder = folders.find((f) => f.id === selectedFolderId);
+      const title = folder?.name ?? 'Gitdeulda Export';
+      const contents = sheets.map((s) =>
+        s.id === selectedSheetId ? draftContent : s.content
+      );
+      const xhtml = buildSigilXhtmlDocument(title, contents);
+      downloadXhtmlFile(`${title}.xhtml`, xhtml);
+      return;
+    }
+    const current = sheets.find((s) => s.id === selectedSheetId);
+    if (!current) return;
+    const xhtml = buildSigilXhtmlDocument(current.filename, [draftContent]);
+    downloadXhtmlFile(current.filename, xhtml);
+  };
+
+  if (!ready) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center bg-white dark:bg-zinc-950 text-zinc-400 text-sm">
+        Loading Gitdeulda…
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+      {/* Main Workspace */}
+      <div className="flex-1 flex min-h-0">
+        {/* LEFT PANE: Folders & Sheet List (Desktop collapsible, Mobile via tabs) */}
+        <aside
+          className={`${
+            leftOpen ? 'lg:w-72' : 'lg:w-0 lg:overflow-hidden lg:border-r-0'
+          } ${
+            mobileTab === 'folders' || mobileTab === 'inbox'
+              ? 'flex w-full lg:flex'
+              : 'hidden lg:flex'
+          } flex-col border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 transition-all duration-200 shrink-0`}
+        >
+          {/* Folder Header */}
+          <div className="h-12 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Library
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={handleCreateFolder}
+                title="New Folder"
+                className="p-1.5 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+              >
+                <FolderPlus className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => handleCreateSheet(selectedFolderId)}
+                title="New Sheet"
+                className="p-1.5 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+              >
+                <FilePlus className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Folder List */}
+          <div className="p-2 space-y-0.5 border-b border-zinc-200 dark:border-zinc-800 max-h-44 overflow-y-auto">
+            {folders.map((folder) => {
+              const active = folder.id === selectedFolderId;
+              return (
+                <button
+                  key={folder.id}
+                  onClick={() => setSelectedFolderId(folder.id)}
+                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-sm transition-colors ${
+                    active
+                      ? 'bg-zinc-200/80 dark:bg-zinc-800 font-medium text-zinc-900 dark:text-zinc-100'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/40 dark:hover:bg-zinc-800/50'
+                  }`}
+                >
+                  <FolderIcon className="w-4 h-4 shrink-0 text-amber-500" />
+                  <span className="truncate">{folder.name}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sheet List */}
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            {sheets.length === 0 ? (
+              <div className="text-center py-8 text-xs text-zinc-400">
+                No sheets yet.
+              </div>
+            ) : (
+              sheets.map((sheet) => {
+                const active = sheet.id === selectedSheetId;
+                const preview = extractPreviewLine(
+                  active ? draftContent : sheet.content
+                );
+                return (
+                  <div
+                    key={sheet.id}
+                    onClick={() => handleSelectSheet(sheet.id)}
+                    className={`group cursor-pointer rounded-md p-2.5 transition-colors ${
+                      active
+                        ? 'bg-white dark:bg-zinc-800 shadow-xs ring-1 ring-zinc-200 dark:ring-zinc-700'
+                        : 'hover:bg-zinc-200/50 dark:hover:bg-zinc-800/40'
+                    }`}
+                  >
+                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 line-clamp-2 leading-snug">
+                      {preview}
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500">
+                      {renamingSheetId === sheet.id ? (
+                        <div
+                          className="flex items-center gap-1 w-full"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="text"
+                            value={renameValue}
+                            onChange={(e) => setRenameValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleCommitRename(sheet.id);
+                              if (e.key === 'Escape') setRenamingSheetId(null);
+                            }}
+                            autoFocus
+                            className="flex-1 px-1.5 py-0.5 text-xs rounded border border-amber-500 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 focus:outline-none"
+                          />
+                          <button
+                            onClick={() => handleCommitRename(sheet.id)}
+                            className="p-0.5 text-amber-600"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="truncate">{sheet.filename}</span>
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRenamingSheetId(sheet.id);
+                                setRenameValue(sheet.filename);
+                              }}
+                              title="Rename"
+                              className="p-0.5 hover:text-zinc-700 dark:hover:text-zinc-200"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                            <button
+                              onClick={(e) => handleDeleteSheet(sheet.id, e)}
+                              title="Delete"
+                              className="p-0.5 hover:text-red-500"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        {/* CENTER PANE: Editor */}
+        <main
+          className={`${
+            mobileTab === 'editor' ? 'flex' : 'hidden lg:flex'
+          } flex-1 flex-col min-w-0 bg-white dark:bg-zinc-950`}
+        >
+          {/* Minimal Top Bar */}
+          <header className="h-12 px-4 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-900 shrink-0">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setLeftOpen((v) => !v)}
+                title="Toggle Library"
+                className="hidden lg:inline-flex p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+              >
+                <PanelLeft className="w-4 h-4" />
+              </button>
+              <span className="text-xs text-zinc-400 dark:text-zinc-500 flex items-center gap-1.5">
+                {saveState === 'error' ? (
+                  <CloudOff className="w-3.5 h-3.5 text-red-500" />
+                ) : (
+                  <Cloud className="w-3.5 h-3.5" />
+                )}
+                {saveState === 'saving' && 'Saving…'}
+                {saveState === 'saved' && 'Saved locally'}
+                {saveState === 'syncing' && 'Syncing…'}
+                {saveState === 'synced' && 'Synced'}
+                {saveState === 'error' && 'Sync error'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {signedIn ? (
+                <>
+                  <button
+                    onClick={handleManualSync}
+                    title="Sync with Google Drive"
+                    className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${saveState === 'syncing' ? 'animate-spin text-amber-500' : ''}`}
+                    />
+                  </button>
+                  <button
+                    onClick={handleGoogleSignOut}
+                    title="Sign out of Google"
+                    className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={handleGoogleSignIn}
+                  title="Sign in with Google Drive"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sign in</span>
+                </button>
+              )}
+              <button
+                onClick={() => handleCreateSheet('inbox')}
+                title="Quick Note in Inbox"
+                className="lg:hidden p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+              >
+                <FilePlus className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setFocusMode((f) => !f)}
+                title="Focus Mode (Dim surrounding lines)"
+                className={`p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+                  focusMode ? 'text-amber-500' : 'text-zinc-500'
+                }`}
+              >
+                <Eye className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setTypewriterMode((t) => !t)}
+                title="Typewriter Mode (Keep cursor centered)"
+                className={`p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
+                  typewriterMode ? 'text-amber-500' : 'text-zinc-500'
+                }`}
+              >
+                <AlignCenter className="w-4 h-4" />
+              </button>
+              <button
+                onClick={(e) => handleExportSigil(e.shiftKey)}
+                title="Export Sigil XHTML (Shift+Click to merge folder)"
+                className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setIsDark((d) => !d)}
+                title="Toggle Theme"
+                className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+              >
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+              <button
+                onClick={() => setRightOpen((v) => !v)}
+                title="Toggle Statistics"
+                className="hidden lg:inline-flex p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+              >
+                <PanelRight className="w-4 h-4" />
+              </button>
+            </div>
+          </header>
+
+          {/* CodeMirror 6 Editor Area */}
+          <div className="flex-1 overflow-y-auto">
+            {selectedSheetId ? (
+              <MarkdownEditor
+                sheetId={selectedSheetId}
+                initialContent={draftContent}
+                isDark={isDark}
+                focusMode={focusMode}
+                typewriterMode={typewriterMode}
+                onChange={handleEditorChange}
+              />
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-zinc-400 gap-3">
+                <p className="text-sm">선택된 문서가 없습니다.</p>
+                <button
+                  onClick={() => handleCreateSheet(selectedFolderId)}
+                  className="px-3 py-1.5 text-xs font-medium rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                >
+                  + New Sheet
+                </button>
+              </div>
+            )}
+          </div>
+        </main>
+
+        {/* RIGHT PANE: Statistics (Desktop collapsible, Mobile via tab) */}
+        <aside
+          className={`${
+            rightOpen ? 'lg:w-64' : 'lg:w-0 lg:overflow-hidden lg:border-l-0'
+          } ${
+            mobileTab === 'stats' ? 'flex w-full lg:flex' : 'hidden lg:flex'
+          } flex-col border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 transition-all duration-200 shrink-0`}
+        >
+          <div className="h-12 px-4 flex items-center border-b border-zinc-200 dark:border-zinc-800">
+            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Overview
+            </span>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            <StatsPane
+              content={draftContent}
+              goalChars={goalChars}
+              onGoalChange={setGoalChars}
+            />
+          </div>
+        </aside>
+      </div>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR (< 1024px) */}
+      <nav className="lg:hidden h-14 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-around shrink-0">
+        <button
+          onClick={() => {
+            setSelectedFolderId('inbox');
+            setMobileTab('inbox');
+          }}
+          className={`flex flex-col items-center gap-0.5 text-[11px] ${
+            mobileTab === 'inbox'
+              ? 'text-amber-600 dark:text-amber-400 font-medium'
+              : 'text-zinc-500'
+          }`}
+        >
+          <Inbox className="w-4 h-4" />
+          <span>Inbox</span>
+        </button>
+        <button
+          onClick={() => setMobileTab('folders')}
+          className={`flex flex-col items-center gap-0.5 text-[11px] ${
+            mobileTab === 'folders'
+              ? 'text-amber-600 dark:text-amber-400 font-medium'
+              : 'text-zinc-500'
+          }`}
+        >
+          <FolderIcon className="w-4 h-4" />
+          <span>Folders</span>
+        </button>
+        <button
+          onClick={() => setMobileTab('editor')}
+          className={`flex flex-col items-center gap-0.5 text-[11px] ${
+            mobileTab === 'editor'
+              ? 'text-amber-600 dark:text-amber-400 font-medium'
+              : 'text-zinc-500'
+          }`}
+        >
+          <PenLine className="w-4 h-4" />
+          <span>Editor</span>
+        </button>
+        <button
+          onClick={() => setMobileTab('stats')}
+          className={`flex flex-col items-center gap-0.5 text-[11px] ${
+            mobileTab === 'stats'
+              ? 'text-amber-600 dark:text-amber-400 font-medium'
+              : 'text-zinc-500'
+          }`}
+        >
+          <BarChart2 className="w-4 h-4" />
+          <span>Stats</span>
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+export default App;

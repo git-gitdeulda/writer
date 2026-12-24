@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: 'KoPubBatang';
+  src: url('https://cdn.jsdelivr.net/font-kopub/1.0/KoPubBatang-Light.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'KoPubBatang';
+  src: url('https://cdn.jsdelivr.net/font-kopub/1.0/KoPubBatang-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'KoPubBatang';
+  src: url('https://cdn.jsdelivr.net/font-kopub/1.0/KoPubBatang-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+.editor-content {
+  font-family: 'KoPubBatang', 'Noto Serif KR', 'Batang', 'AppleMyungjo', serif;
+  line-height: 1.75;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+/* CodeMirror 6 clean overrides */
+.cm-editor {
+  height: 100%;
+  outline: none !important;
+  background: transparent !important;
+}
+
+.cm-editor .cm-scroller {
+  font-family: 'KoPubBatang', 'Noto Serif KR', 'Batang', 'AppleMyungjo', serif;
+  line-height: 1.75;
+  letter-spacing: -0.02em;
+  word-break: keep-all;
+}
+
+.cm-editor .cm-content {
+  padding: 2rem 0 6rem 0;
+  caret-color: currentColor;
+}
+
+.cm-editor.cm-focused {
+  outline: none !important;
+}
