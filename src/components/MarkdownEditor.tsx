@@ -142,6 +142,11 @@ export function MarkdownEditor({
         markdown(),
         syntaxHighlighting(markdownHighlightStyle),
         EditorView.lineWrapping,
+        EditorView.contentAttributes.of({
+          autocorrect: 'off',
+          autocapitalize: 'off',
+          spellcheck: 'false',
+        }),
         themeCompartment.current.of(getThemeExtension(isDark)),
         focusCompartment.current.of(focusMode ? focusModePlugin : []),
         typewriterCompartment.current.of(
