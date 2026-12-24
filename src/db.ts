@@ -29,6 +29,10 @@ export class GitdeuldaDB extends Dexie {
       folders: 'id, name, updatedAt',
       sheets: 'id, folderId, filename, updatedAt, syncStatus',
     });
+    this.version(2).stores({
+      folders: 'id, name, createdAt, updatedAt',
+      sheets: 'id, folderId, filename, updatedAt, syncStatus',
+    });
   }
 }
 
