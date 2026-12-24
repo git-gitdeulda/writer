@@ -31,6 +31,7 @@ const markdownHighlightStyle = HighlightStyle.define([
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
+  { tag: tags.list, color: '#f59e0b', fontWeight: '600' },
   {
     tag: tags.monospace,
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
