@@ -56,7 +56,7 @@ export async function ensureDefaultData(): Promise<void> {
       id: firstSheetId,
       folderId: 'inbox',
       filename: generateTimestampFilename(new Date(now)),
-      content: `# 깃들다 (Gitdeulda)\n\n여기에 바로 글을 쓰기 시작하세요. 제목이나 요약 입력란 없이, 본문 첫 줄이 목록의 미리보기가 됩니다.\n\n- **바탕체**: KoPub Batang (CDN + 오프라인 캐싱)\n- **저장**: 입력 후 1초 뒤 로컬 IndexedDB에 자동 저장\n- **원고지**: 우측 패널에서 실시간 글자 수와 200자 원고지 매수를 확인할 수 있습니다.`,
+      content: '',
       createdAt: now,
       updatedAt: now,
       syncStatus: 'local',

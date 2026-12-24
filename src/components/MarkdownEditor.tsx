@@ -3,6 +3,7 @@ import { EditorState, Compartment, RangeSetBuilder } from '@codemirror/state';
 import {
   EditorView,
   keymap,
+  placeholder,
   Decoration,
   type DecorationSet,
   ViewPlugin,
@@ -23,9 +24,9 @@ interface MarkdownEditorProps {
 }
 
 const markdownHighlightStyle = HighlightStyle.define([
-  { tag: tags.heading1, fontWeight: '700' },
-  { tag: tags.heading2, fontWeight: '700' },
-  { tag: tags.heading3, fontWeight: '600' },
+  { tag: tags.heading1, fontWeight: '700', color: '#b45309' },
+  { tag: tags.heading2, fontWeight: '700', color: '#d97706' },
+  { tag: tags.heading3, fontWeight: '600', color: '#d97706' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
@@ -142,6 +143,7 @@ export function MarkdownEditor({
         markdown(),
         syntaxHighlighting(markdownHighlightStyle),
         EditorView.lineWrapping,
+        placeholder('여기에 바로 글을 쓰기 시작하세요...'),
         EditorView.contentAttributes.of({
           autocorrect: 'off',
           autocapitalize: 'off',
