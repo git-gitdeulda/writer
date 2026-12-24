@@ -129,6 +129,31 @@ export function App() {
     setSelectedFolderId(id);
   };
 
+  const handleDeleteFolder = async (folderId: string, folderName: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (folderId === 'inbox') return;
+    if (!window.confirm(`"${folderName}" 폴더와 안의 모든 문서를 삭제할까요?`)) return;
+
+    await db.sheets.where('folderId').equals(folderId).delete();
+    await db.folders.delete(folderId);
+
+    if (selectedFolderId === folderId) {
+      setSelectedFolderId('inbox');
+      const inboxFirst = await db.sheets
+        .where('folderId')
+        .equals('inbox')
+        .reverse()
+        .sortBy('updatedAt');
+      if (inboxFirst.length > 0) {
+        setSelectedSheetId(inboxFirst[0].id);
+        setDraftContent(inboxFirst[0].content);
+      } else {
+        setSelectedSheetId(null);
+        setDraftContent('');
+      }
+    }
+  };
+
   const handleDeleteSheet = async (sheetId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     await db.sheets.delete(sheetId);
@@ -287,18 +312,29 @@ export function App() {
             {folders.map((folder) => {
               const active = folder.id === selectedFolderId;
               return (
-                <button
+                <div
                   key={folder.id}
                   onClick={() => setSelectedFolderId(folder.id)}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-sm transition-colors ${
+                  className={`group cursor-pointer w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-sm transition-colors ${
                     active
                       ? 'bg-zinc-200/80 dark:bg-zinc-800 font-medium text-zinc-900 dark:text-zinc-100'
                       : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/40 dark:hover:bg-zinc-800/50'
                   }`}
                 >
-                  <FolderIcon className="w-4 h-4 shrink-0 text-amber-500" />
-                  <span className="truncate">{folder.name}</span>
-                </button>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FolderIcon className="w-4 h-4 shrink-0 text-amber-500" />
+                    <span className="truncate">{folder.name}</span>
+                  </div>
+                  {folder.id !== 'inbox' && (
+                    <button
+                      onClick={(e) => handleDeleteFolder(folder.id, folder.name, e)}
+                      title="Delete Folder"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 text-zinc-400 hover:text-red-500 transition-opacity shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
