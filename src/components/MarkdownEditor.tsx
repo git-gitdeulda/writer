@@ -3,7 +3,6 @@ import { EditorState, Compartment, RangeSetBuilder } from '@codemirror/state';
 import {
   EditorView,
   keymap,
-  placeholder,
   Decoration,
   type DecorationSet,
   ViewPlugin,
@@ -143,7 +142,6 @@ export function MarkdownEditor({
         markdown(),
         syntaxHighlighting(markdownHighlightStyle),
         EditorView.lineWrapping,
-        placeholder('글을 쓰기 시작하세요...'),
         themeCompartment.current.of(getThemeExtension(isDark)),
         focusCompartment.current.of(focusMode ? focusModePlugin : []),
         typewriterCompartment.current.of(
