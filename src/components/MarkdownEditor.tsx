@@ -160,7 +160,7 @@ export function MarkdownEditor({
       extensions: [
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
-        markdown({ addKeymap: false }),
+        markdown(),
         highlightCompartment.current.of(
           syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle)
         ),
