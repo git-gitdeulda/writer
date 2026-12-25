@@ -27,7 +27,7 @@ const lightHighlightStyle = HighlightStyle.define([
   { tag: tags.heading1, fontWeight: '700', color: '#7a6715' },
   { tag: tags.heading2, fontWeight: '700', color: '#997f1a' },
   { tag: tags.heading3, fontWeight: '600', color: '#b49422' },
-  { tag: tags.heading4, fontWeight: '600', color: '#4d430f' },
+  { tag: tags.heading4, fontWeight: '600', color: '#d4af37' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
@@ -42,9 +42,9 @@ const lightHighlightStyle = HighlightStyle.define([
 
 const darkHighlightStyle = HighlightStyle.define([
   { tag: tags.heading1, fontWeight: '700', color: '#dfc369' },
-  { tag: tags.heading2, fontWeight: '700', color: '#d4af37' },
-  { tag: tags.heading3, fontWeight: '600', color: '#d1b761' },
-  { tag: tags.heading4, fontWeight: '600', color: '#d5c590' },
+  { tag: tags.heading2, fontWeight: '700', color: '#b49422' },
+  { tag: tags.heading3, fontWeight: '600', color: '#997f1a' },
+  { tag: tags.heading4, fontWeight: '600', color: '#7a6715' },
   { tag: tags.strong, fontWeight: '700', color: '#f4eed8' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
