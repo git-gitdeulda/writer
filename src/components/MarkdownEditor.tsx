@@ -20,14 +20,15 @@ interface MarkdownEditorProps {
   isDark: boolean;
   focusMode: boolean;
   typewriterMode: boolean;
+  fontSize: number;
   onChange: (value: string) => void;
 }
 
 const lightHighlightStyle = HighlightStyle.define([
-  { tag: tags.heading1, fontWeight: '700', color: '#7a6715' },
-  { tag: tags.heading2, fontWeight: '700', color: '#997f1a' },
-  { tag: tags.heading3, fontWeight: '600', color: '#b49422' },
-  { tag: tags.heading4, fontWeight: '600', color: '#d4af37' },
+  { tag: tags.heading1, fontSize: '1.45em', fontWeight: '700', color: '#7a6715' },
+  { tag: tags.heading2, fontSize: '1.25em', fontWeight: '700', color: '#997f1a' },
+  { tag: tags.heading3, fontSize: '1.12em', fontWeight: '600', color: '#b49422' },
+  { tag: tags.heading4, fontSize: '1.02em', fontWeight: '600', color: '#d4af37' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
@@ -41,10 +42,10 @@ const lightHighlightStyle = HighlightStyle.define([
 ]);
 
 const darkHighlightStyle = HighlightStyle.define([
-  { tag: tags.heading1, fontWeight: '700', color: '#dfc369' },
-  { tag: tags.heading2, fontWeight: '700', color: '#b49422' },
-  { tag: tags.heading3, fontWeight: '600', color: '#997f1a' },
-  { tag: tags.heading4, fontWeight: '600', color: '#7a6715' },
+  { tag: tags.heading1, fontSize: '1.45em', fontWeight: '700', color: '#dfc369' },
+  { tag: tags.heading2, fontSize: '1.25em', fontWeight: '700', color: '#b49422' },
+  { tag: tags.heading3, fontSize: '1.12em', fontWeight: '600', color: '#997f1a' },
+  { tag: tags.heading4, fontSize: '1.02em', fontWeight: '600', color: '#7a6715' },
   { tag: tags.strong, fontWeight: '700', color: '#f4eed8' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
@@ -109,12 +110,77 @@ const typewriterScrollExtension = EditorView.updateListener.of((update) => {
   }
 });
 
+const hrLineDeco = Decoration.line({ class: 'cm-hr-line' });
+
+function buildHrDecorations(view: EditorView): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  const { state } = view;
+  for (const { from, to } of view.visibleRanges) {
+    let pos = from;
+    while (pos <= to) {
+      const line = state.doc.lineAt(pos);
+      if (/^---+$/.test(line.text.trim())) {
+        builder.add(line.from, line.from, hrLineDeco);
+      }
+      pos = line.to + 1;
+    }
+  }
+  return builder.finish();
+}
+
+const hrPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = buildHrDecorations(view);
+    }
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.viewportChanged) {
+        this.decorations = buildHrDecorations(update.view);
+      }
+    }
+  },
+  {
+    decorations: (v) => v.decorations,
+  }
+);
+
+const smartQuotesHandler = EditorView.inputHandler.of((view, from, to, text) => {
+  if (text !== '"' && text !== "'") return false;
+  const prevChar = from > 0 ? view.state.sliceDoc(from - 1, from) : '';
+  const isOpening = !prevChar || /[\s(\[{「『]/.test(prevChar);
+  const replacement =
+    text === '"' ? (isOpening ? '“' : '”') : isOpening ? '‘' : '’';
+  view.dispatch({
+    changes: { from, to, insert: replacement },
+    selection: { anchor: from + 1 },
+  });
+  return true;
+});
+
+function handleSmartEnter(view: EditorView): boolean {
+  const { state } = view;
+  const { head } = state.selection.main;
+  const line = state.doc.lineAt(head);
+  const emptyMarkupMatch = line.text.match(/^(\s*(?:>|[-*+]|\d+\.)\s*)$/);
+  if (emptyMarkupMatch && head === line.to) {
+    // Exit quote/list cleanly and insert a blank line so next line is plain text
+    view.dispatch({
+      changes: { from: line.from, to: line.to, insert: '\n' },
+      selection: { anchor: line.from + 1 },
+    });
+    return true;
+  }
+  return false;
+}
+
 export function MarkdownEditor({
   sheetId,
   initialContent,
   isDark,
   focusMode,
   typewriterMode,
+  fontSize,
   onChange,
 }: MarkdownEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -126,12 +192,12 @@ export function MarkdownEditor({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
-  const getThemeExtension = (dark: boolean) =>
+  const getThemeExtension = (dark: boolean, size: number) =>
     EditorView.theme(
       {
         '&': {
           color: dark ? '#cccac2' : '#1b1e23',
-          fontSize: '17px',
+          fontSize: `${size}px`,
         },
         '.cm-cursor, .cm-dropCursor': {
           borderLeftColor: dark ? '#dfc369' : '#d4af37',
@@ -159,8 +225,25 @@ export function MarkdownEditor({
       doc: initialContent,
       extensions: [
         history(),
-        keymap.of([...defaultKeymap, ...historyKeymap]),
+        keymap.of([
+          {
+            key: 'Shift-Enter',
+            run: (view) => {
+              const { from, to } = view.state.selection.main;
+              view.dispatch({
+                changes: { from, to, insert: '\n' },
+                selection: { anchor: from + 1 },
+              });
+              return true;
+            },
+          },
+          { key: 'Enter', run: handleSmartEnter },
+          ...defaultKeymap,
+          ...historyKeymap,
+        ]),
         markdown(),
+        hrPlugin,
+        smartQuotesHandler,
         highlightCompartment.current.of(
           syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle)
         ),
@@ -171,7 +254,7 @@ export function MarkdownEditor({
           autocapitalize: 'off',
           spellcheck: 'false',
         }),
-        themeCompartment.current.of(getThemeExtension(isDark)),
+        themeCompartment.current.of(getThemeExtension(isDark, fontSize)),
         focusCompartment.current.of(focusMode ? focusModePlugin : []),
         typewriterCompartment.current.of(
           typewriterMode ? typewriterScrollExtension : []
@@ -203,14 +286,14 @@ export function MarkdownEditor({
     if (viewRef.current) {
       viewRef.current.dispatch({
         effects: [
-          themeCompartment.current.reconfigure(getThemeExtension(isDark)),
+          themeCompartment.current.reconfigure(getThemeExtension(isDark, fontSize)),
           highlightCompartment.current.reconfigure(
             syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle)
           ),
         ],
       });
     }
-  }, [isDark]);
+  }, [isDark, fontSize]);
 
   useEffect(() => {
     if (viewRef.current) {
@@ -235,7 +318,7 @@ export function MarkdownEditor({
   return (
     <div
       ref={containerRef}
-      className="editor-content h-full w-full max-w-2xl mx-auto px-5 sm:px-8"
+      className="editor-content h-full w-full"
     />
   );
 }

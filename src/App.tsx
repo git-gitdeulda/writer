@@ -49,6 +49,11 @@ export function App() {
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   });
   const [goalChars, setGoalChars] = useState(2000);
+  const [fontOffset, setFontOffset] = useState<number>(() => {
+    const saved = localStorage.getItem('gitdeulda_font_offset');
+    const parsed = saved ? Number(saved) : 0;
+    return Number.isFinite(parsed) ? Math.min(5, Math.max(-2, parsed)) : 0;
+  });
   const [mobileTab, setMobileTab] = useState<MobileTab>('editor');
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
@@ -70,6 +75,11 @@ export function App() {
       setReady(true);
     });
   }, []);
+
+  // Persist font size offset
+  useEffect(() => {
+    localStorage.setItem('gitdeulda_font_offset', String(fontOffset));
+  }, [fontOffset]);
 
   // Sync dark class on <html>
   useEffect(() => {
@@ -310,15 +320,15 @@ export function App() {
           />
         )}
 
-        {/* LEFT PANE: Folders & Sheet List (Desktop collapsible, Mobile 3/4 left drawer) */}
+        {/* LEFT PANE: Folders & Sheet List (Desktop fixed overlay so editor stays centered, Mobile 3/4 left drawer) */}
         <aside
           className={`${
-            leftOpen ? 'lg:w-72' : 'lg:w-0 lg:overflow-hidden lg:border-r-0'
+            leftOpen ? 'lg:flex lg:w-72' : 'lg:hidden'
           } ${
             mobileTab === 'library'
-              ? 'flex fixed inset-y-0 left-0 w-3/4 z-30 shadow-2xl lg:static lg:shadow-none lg:z-auto'
-              : 'hidden lg:flex'
-          } flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
+              ? 'flex fixed inset-y-0 left-0 w-3/4 z-30 shadow-2xl'
+              : 'hidden'
+          } lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:shadow-lg flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
         >
           {/* Folder Header */}
           <div className="h-12 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
@@ -584,6 +594,7 @@ export function App() {
                 isDark={isDark}
                 focusMode={focusMode}
                 typewriterMode={typewriterMode}
+                fontSize={17 + fontOffset}
                 onChange={handleEditorChange}
               />
             ) : (
@@ -600,15 +611,15 @@ export function App() {
           </div>
         </main>
 
-        {/* RIGHT PANE: Statistics (Desktop collapsible, Mobile 3/4 right drawer) */}
+        {/* RIGHT PANE: Statistics (Desktop fixed overlay so editor stays centered, Mobile 3/4 right drawer) */}
         <aside
           className={`${
-            rightOpen ? 'lg:w-64' : 'lg:w-0 lg:overflow-hidden lg:border-l-0'
+            rightOpen ? 'lg:flex lg:w-64' : 'lg:hidden'
           } ${
             mobileTab === 'stats'
-              ? 'flex fixed inset-y-0 right-0 w-3/4 z-30 shadow-2xl lg:static lg:shadow-none lg:z-auto'
-              : 'hidden lg:flex'
-          } flex-col border-l border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
+              ? 'flex fixed inset-y-0 right-0 w-3/4 z-30 shadow-2xl'
+              : 'hidden'
+          } lg:fixed lg:inset-y-0 lg:right-0 lg:z-20 lg:shadow-lg flex-col border-l border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
         >
           <div className="h-12 px-4 flex items-center border-b border-zinc-200 dark:border-zinc-800">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -620,6 +631,8 @@ export function App() {
               content={draftContent}
               goalChars={goalChars}
               onGoalChange={setGoalChars}
+              fontOffset={fontOffset}
+              onFontOffsetChange={setFontOffset}
             />
           </div>
         </aside>

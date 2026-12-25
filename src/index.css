@@ -48,8 +48,26 @@
 }
 
 .cm-editor .cm-content {
-  padding: 2rem 0 6rem 0;
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 6rem 1.5rem;
   caret-color: currentColor;
+}
+
+.cm-hr-line {
+  position: relative;
+  color: transparent !important;
+}
+
+.cm-hr-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background-color: currentColor;
+  opacity: 0.25;
 }
 
 .cm-editor.cm-focused {
