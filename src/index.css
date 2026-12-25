@@ -66,8 +66,13 @@
   right: 0;
   top: 50%;
   height: 1px;
-  background-color: currentColor;
-  opacity: 0.25;
+  background-color: #997f1a;
+  opacity: 0.45;
+}
+
+.dark .cm-hr-line::after {
+  background-color: #dfc369;
+  opacity: 0.4;
 }
 
 .cm-editor.cm-focused {
