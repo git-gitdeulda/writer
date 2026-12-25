@@ -4,17 +4,9 @@ interface StatsPaneProps {
   content: string;
   goalChars: number;
   onGoalChange: (goal: number) => void;
-  fontOffset: number;
-  onFontOffsetChange: (offset: number) => void;
 }
 
-export function StatsPane({
-  content,
-  goalChars,
-  onGoalChange,
-  fontOffset,
-  onFontOffsetChange,
-}: StatsPaneProps) {
+export function StatsPane({ content, goalChars, onGoalChange }: StatsPaneProps) {
   const stats = computeWritingStats(content);
   const progress = goalChars > 0 ? Math.min(100, Math.round((stats.charsWithSpaces / goalChars) * 100)) : 0;
 
@@ -78,39 +70,6 @@ export function StatsPane({
             className="w-24 px-2 py-1 text-right rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 tabular-nums focus:outline-none focus:ring-1 focus:ring-amber-500"
           />
         </label>
-      </div>
-
-      <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            Font Size
-          </span>
-          <span className="text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-            {fontOffset > 0 ? `+${fontOffset}` : fontOffset}px
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => onFontOffsetChange(Math.max(-2, fontOffset - 1))}
-            disabled={fontOffset <= -2}
-            className="flex-1 py-1.5 rounded border border-zinc-200 dark:border-zinc-700 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40"
-          >
-            A-
-          </button>
-          <button
-            onClick={() => onFontOffsetChange(0)}
-            className="px-2.5 py-1.5 rounded border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          >
-            Reset
-          </button>
-          <button
-            onClick={() => onFontOffsetChange(Math.min(5, fontOffset + 1))}
-            disabled={fontOffset >= 5}
-            className="flex-1 py-1.5 rounded border border-zinc-200 dark:border-zinc-700 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40"
-          >
-            A+
-          </button>
-        </div>
       </div>
     </div>
   );

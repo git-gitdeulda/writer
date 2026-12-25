@@ -482,9 +482,10 @@ export function App() {
 
         {/* CENTER PANE: Editor (Always visible on mobile so it shows behind 3/4 drawers) */}
         <main className="flex flex-1 flex-col min-w-0 bg-[#fdfcf8] dark:bg-[#131311]">
-          {/* Minimal Top Bar */}
-          <header className="h-12 px-4 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-900 shrink-0">
-            <div className="flex items-center gap-2">
+          {/* Minimal Top Bar (Aligned to editor max-w-2xl so fixed sidebars never cover it) */}
+          <header className="h-12 border-b border-zinc-100 dark:border-zinc-900 shrink-0">
+            <div className="h-full w-full max-w-2xl mx-auto px-6 flex items-center justify-between">
+              <div className="flex items-center gap-2">
               <button
                 onClick={() => setLeftOpen((v) => !v)}
                 title="Toggle Library"
@@ -569,6 +570,22 @@ export function App() {
                 <Download className="w-4 h-4" />
               </button>
               <button
+                onClick={() => setFontOffset((o) => Math.max(-2, o - 1))}
+                disabled={fontOffset <= -2}
+                title="Decrease Font Size"
+                className="px-1.5 py-1 rounded text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 disabled:opacity-35"
+              >
+                A-
+              </button>
+              <button
+                onClick={() => setFontOffset((o) => Math.min(5, o + 1))}
+                disabled={fontOffset >= 5}
+                title="Increase Font Size"
+                className="px-1.5 py-1 rounded text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 disabled:opacity-35"
+              >
+                A+
+              </button>
+              <button
                 onClick={() => setIsDark((d) => !d)}
                 title="Toggle Theme"
                 className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
@@ -582,6 +599,7 @@ export function App() {
               >
                 <PanelRight className="w-4 h-4" />
               </button>
+            </div>
             </div>
           </header>
 
@@ -631,8 +649,6 @@ export function App() {
               content={draftContent}
               goalChars={goalChars}
               onGoalChange={setGoalChars}
-              fontOffset={fontOffset}
-              onFontOffsetChange={setFontOffset}
             />
           </div>
         </aside>
