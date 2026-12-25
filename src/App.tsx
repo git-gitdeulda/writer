@@ -19,7 +19,6 @@ import {
   Eye,
   AlignCenter,
   Download,
-  Inbox,
   BarChart2,
   PenLine,
 } from 'lucide-react';
@@ -31,7 +30,7 @@ import { StatsPane } from './components/StatsPane';
 import { signInWithGoogle, signOutGoogle, isSignedIn } from './services/googleAuth';
 import { pushSheetToDrive, syncWithDrive } from './services/driveSync';
 
-type MobileTab = 'inbox' | 'folders' | 'editor' | 'stats';
+type MobileTab = 'library' | 'editor' | 'stats';
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -51,6 +50,7 @@ export function App() {
   });
   const [goalChars, setGoalChars] = useState(2000);
   const [mobileTab, setMobileTab] = useState<MobileTab>('editor');
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   // Inline rename state
   const [renamingSheetId, setRenamingSheetId] = useState<string | null>(null);
@@ -75,6 +75,31 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
+
+  // Keep mobile bottom toolbar above virtual keyboard using visualViewport
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const updateHeight = () => {
+      if (window.innerWidth < 1024) {
+        setViewportHeight(vv.height);
+      } else {
+        setViewportHeight(null);
+      }
+    };
+
+    updateHeight();
+    vv.addEventListener('resize', updateHeight);
+    vv.addEventListener('scroll', updateHeight);
+    window.addEventListener('resize', updateHeight);
+
+    return () => {
+      vv.removeEventListener('resize', updateHeight);
+      vv.removeEventListener('scroll', updateHeight);
+      window.removeEventListener('resize', updateHeight);
+    };
+  }, []);
 
   const folders = useLiveQuery(() => db.folders.orderBy('createdAt').toArray(), []) ?? [];
   const sheets =
@@ -271,16 +296,27 @@ export function App() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#fdfcf8] dark:bg-[#131311] text-[#1b1e23] dark:text-[#cccac2]">
+    <div
+      style={viewportHeight ? { height: `${viewportHeight}px` } : undefined}
+      className="h-screen w-screen flex flex-col overflow-hidden bg-[#fdfcf8] dark:bg-[#131311] text-[#1b1e23] dark:text-[#cccac2]"
+    >
       {/* Main Workspace */}
-      <div className="flex-1 flex min-h-0">
-        {/* LEFT PANE: Folders & Sheet List (Desktop collapsible, Mobile via tabs) */}
+      <div className="flex-1 flex min-h-0 relative">
+        {/* Mobile Backdrop for Left Library / Right Stats Drawers */}
+        {(mobileTab === 'library' || mobileTab === 'stats') && (
+          <div
+            onClick={() => setMobileTab('editor')}
+            className="lg:hidden fixed inset-0 z-20 bg-black/40 backdrop-blur-[1px]"
+          />
+        )}
+
+        {/* LEFT PANE: Folders & Sheet List (Desktop collapsible, Mobile 3/4 left drawer) */}
         <aside
           className={`${
             leftOpen ? 'lg:w-72' : 'lg:w-0 lg:overflow-hidden lg:border-r-0'
           } ${
-            mobileTab === 'folders' || mobileTab === 'inbox'
-              ? 'flex w-full lg:flex'
+            mobileTab === 'library'
+              ? 'flex fixed inset-y-0 left-0 w-3/4 z-30 shadow-2xl lg:static lg:shadow-none lg:z-auto'
               : 'hidden lg:flex'
           } flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
         >
@@ -329,7 +365,9 @@ export function App() {
                     <button
                       onClick={(e) => handleDeleteFolder(folder.id, folder.name, e)}
                       title="Delete Folder"
-                      className="opacity-0 group-hover:opacity-100 p-0.5 text-zinc-400 hover:text-red-500 transition-opacity shrink-0"
+                      className={`${
+                        active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      } p-0.5 text-zinc-400 hover:text-red-500 transition-opacity shrink-0`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -337,6 +375,13 @@ export function App() {
                 </div>
               );
             })}
+          </div>
+
+          {/* Sheet List Section Header */}
+          <div className="px-3 py-1.5 border-b border-[#eae8e1] dark:border-zinc-800 bg-black/[0.02] dark:bg-white/[0.02] flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              Sheets ({sheets.length})
+            </span>
           </div>
 
           {/* Sheet List */}
@@ -391,7 +436,11 @@ export function App() {
                       ) : (
                         <>
                           <span className="truncate">{sheet.filename}</span>
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div
+                            className={`flex items-center gap-1 transition-opacity ${
+                              active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                            }`}
+                          >
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -421,12 +470,8 @@ export function App() {
           </div>
         </aside>
 
-        {/* CENTER PANE: Editor */}
-        <main
-          className={`${
-            mobileTab === 'editor' ? 'flex' : 'hidden lg:flex'
-          } flex-1 flex-col min-w-0 bg-[#fdfcf8] dark:bg-[#131311]`}
-        >
+        {/* CENTER PANE: Editor (Always visible on mobile so it shows behind 3/4 drawers) */}
+        <main className="flex flex-1 flex-col min-w-0 bg-[#fdfcf8] dark:bg-[#131311]">
           {/* Minimal Top Bar */}
           <header className="h-12 px-4 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-900 shrink-0">
             <div className="flex items-center gap-2">
@@ -555,12 +600,14 @@ export function App() {
           </div>
         </main>
 
-        {/* RIGHT PANE: Statistics (Desktop collapsible, Mobile via tab) */}
+        {/* RIGHT PANE: Statistics (Desktop collapsible, Mobile 3/4 right drawer) */}
         <aside
           className={`${
             rightOpen ? 'lg:w-64' : 'lg:w-0 lg:overflow-hidden lg:border-l-0'
           } ${
-            mobileTab === 'stats' ? 'flex w-full lg:flex' : 'hidden lg:flex'
+            mobileTab === 'stats'
+              ? 'flex fixed inset-y-0 right-0 w-3/4 z-30 shadow-2xl lg:static lg:shadow-none lg:z-auto'
+              : 'hidden lg:flex'
           } flex-col border-l border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
         >
           <div className="h-12 px-4 flex items-center border-b border-zinc-200 dark:border-zinc-800">
@@ -579,52 +626,38 @@ export function App() {
       </div>
 
       {/* MOBILE BOTTOM NAVIGATION BAR (< 1024px) */}
-      <nav className="lg:hidden h-14 border-t border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#131311] flex items-center justify-around shrink-0">
+      <nav className="lg:hidden h-11 border-t border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#131311] flex items-center justify-around shrink-0 relative z-10">
         <button
-          onClick={() => {
-            setSelectedFolderId('inbox');
-            setMobileTab('inbox');
-          }}
-          className={`flex flex-col items-center gap-0.5 text-[11px] ${
-            mobileTab === 'inbox'
-              ? 'text-amber-600 dark:text-amber-400 font-medium'
+          onClick={() => setMobileTab((t) => (t === 'library' ? 'editor' : 'library'))}
+          className={`flex flex-col items-center gap-0.5 text-[10px] ${
+            mobileTab === 'library'
+              ? 'text-[#997f1a] dark:text-[#dfc369] font-medium'
               : 'text-zinc-500'
           }`}
         >
-          <Inbox className="w-4 h-4" />
-          <span>Inbox</span>
-        </button>
-        <button
-          onClick={() => setMobileTab('folders')}
-          className={`flex flex-col items-center gap-0.5 text-[11px] ${
-            mobileTab === 'folders'
-              ? 'text-amber-600 dark:text-amber-400 font-medium'
-              : 'text-zinc-500'
-          }`}
-        >
-          <FolderIcon className="w-4 h-4" />
-          <span>Folders</span>
+          <FolderIcon className="w-3.5 h-3.5" />
+          <span>Library</span>
         </button>
         <button
           onClick={() => setMobileTab('editor')}
-          className={`flex flex-col items-center gap-0.5 text-[11px] ${
+          className={`flex flex-col items-center gap-0.5 text-[10px] ${
             mobileTab === 'editor'
-              ? 'text-amber-600 dark:text-amber-400 font-medium'
+              ? 'text-[#997f1a] dark:text-[#dfc369] font-medium'
               : 'text-zinc-500'
           }`}
         >
-          <PenLine className="w-4 h-4" />
+          <PenLine className="w-3.5 h-3.5" />
           <span>Editor</span>
         </button>
         <button
-          onClick={() => setMobileTab('stats')}
-          className={`flex flex-col items-center gap-0.5 text-[11px] ${
+          onClick={() => setMobileTab((t) => (t === 'stats' ? 'editor' : 'stats'))}
+          className={`flex flex-col items-center gap-0.5 text-[10px] ${
             mobileTab === 'stats'
-              ? 'text-amber-600 dark:text-amber-400 font-medium'
+              ? 'text-[#997f1a] dark:text-[#dfc369] font-medium'
               : 'text-zinc-500'
           }`}
         >
-          <BarChart2 className="w-4 h-4" />
+          <BarChart2 className="w-3.5 h-3.5" />
           <span>Stats</span>
         </button>
       </nav>
