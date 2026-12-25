@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { EditorState, Compartment, RangeSetBuilder } from '@codemirror/state';
+import { EditorState, Compartment, Prec, RangeSetBuilder } from '@codemirror/state';
 import {
   EditorView,
   keymap,
@@ -32,7 +32,6 @@ const lightHighlightStyle = HighlightStyle.define([
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
-  { tag: tags.list, color: '#997f1a', fontWeight: '600' },
   {
     tag: tags.monospace,
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -49,7 +48,6 @@ const darkHighlightStyle = HighlightStyle.define([
   { tag: tags.strong, fontWeight: '700', color: '#f4eed8' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
-  { tag: tags.list, color: '#dfc369', fontWeight: '600' },
   {
     tag: tags.monospace,
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -225,22 +223,23 @@ export function MarkdownEditor({
       doc: initialContent,
       extensions: [
         history(),
-        keymap.of([
-          {
-            key: 'Shift-Enter',
-            run: (view) => {
-              const { from, to } = view.state.selection.main;
-              view.dispatch({
-                changes: { from, to, insert: '\n' },
-                selection: { anchor: from + 1 },
-              });
-              return true;
+        Prec.highest(
+          keymap.of([
+            {
+              key: 'Shift-Enter',
+              run: (view) => {
+                const { from, to } = view.state.selection.main;
+                view.dispatch({
+                  changes: { from, to, insert: '\n' },
+                  selection: { anchor: from + 1 },
+                });
+                return true;
+              },
             },
-          },
-          { key: 'Enter', run: handleSmartEnter },
-          ...defaultKeymap,
-          ...historyKeymap,
-        ]),
+            { key: 'Enter', run: handleSmartEnter },
+          ])
+        ),
+        keymap.of([...defaultKeymap, ...historyKeymap]),
         markdown(),
         hrPlugin,
         smartQuotesHandler,
