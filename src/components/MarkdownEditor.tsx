@@ -23,21 +23,38 @@ interface MarkdownEditorProps {
   onChange: (value: string) => void;
 }
 
-const markdownHighlightStyle = HighlightStyle.define([
-  { tag: tags.heading1, fontWeight: '700', color: '#f59e0b' },
-  { tag: tags.heading2, fontWeight: '700', color: '#d97706' },
-  { tag: tags.heading3, fontWeight: '600', color: '#b45309' },
-  { tag: tags.heading4, fontWeight: '600', color: '#92400e' },
+const lightHighlightStyle = HighlightStyle.define([
+  { tag: tags.heading1, fontWeight: '700', color: '#7a6715' },
+  { tag: tags.heading2, fontWeight: '700', color: '#997f1a' },
+  { tag: tags.heading3, fontWeight: '600', color: '#b49422' },
+  { tag: tags.heading4, fontWeight: '600', color: '#4d430f' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
   { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
-  { tag: tags.list, color: '#f59e0b', fontWeight: '600' },
+  { tag: tags.list, color: '#997f1a', fontWeight: '600' },
   {
     tag: tags.monospace,
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
     fontSize: '0.9em',
   },
-  { tag: tags.link, textDecoration: 'underline' },
+  { tag: tags.link, textDecoration: 'underline', color: '#997f1a' },
+]);
+
+const darkHighlightStyle = HighlightStyle.define([
+  { tag: tags.heading1, fontWeight: '700', color: '#dfc369' },
+  { tag: tags.heading2, fontWeight: '700', color: '#d4af37' },
+  { tag: tags.heading3, fontWeight: '600', color: '#d1b761' },
+  { tag: tags.heading4, fontWeight: '600', color: '#d5c590' },
+  { tag: tags.strong, fontWeight: '700', color: '#f4eed8' },
+  { tag: tags.emphasis, fontStyle: 'italic' },
+  { tag: tags.quote, fontStyle: 'italic', opacity: '0.8' },
+  { tag: tags.list, color: '#dfc369', fontWeight: '600' },
+  {
+    tag: tags.monospace,
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize: '0.9em',
+  },
+  { tag: tags.link, textDecoration: 'underline', color: '#dfc369' },
 ]);
 
 const dimmedLineDeco = Decoration.line({ class: 'cm-dimmed-line' });
@@ -103,6 +120,7 @@ export function MarkdownEditor({
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const themeCompartment = useRef(new Compartment());
+  const highlightCompartment = useRef(new Compartment());
   const focusCompartment = useRef(new Compartment());
   const typewriterCompartment = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
@@ -112,15 +130,15 @@ export function MarkdownEditor({
     EditorView.theme(
       {
         '&': {
-          color: dark ? '#e4e4e7' : '#18181b',
+          color: dark ? '#cccac2' : '#1b1e23',
           fontSize: '17px',
         },
         '.cm-cursor, .cm-dropCursor': {
-          borderLeftColor: dark ? '#fbbf24' : '#d97706',
+          borderLeftColor: dark ? '#dfc369' : '#d4af37',
           borderLeftWidth: '2px',
         },
         '.cm-selectionBackground, ::selection': {
-          backgroundColor: dark ? 'rgba(251, 191, 36, 0.22)' : 'rgba(251, 191, 36, 0.3)',
+          backgroundColor: dark ? 'rgba(223, 195, 105, 0.22)' : 'rgba(212, 175, 55, 0.28)',
         },
         '.cm-activeLine': {
           backgroundColor: 'transparent',
@@ -143,7 +161,9 @@ export function MarkdownEditor({
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         markdown({ addKeymap: false }),
-        syntaxHighlighting(markdownHighlightStyle),
+        highlightCompartment.current.of(
+          syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle)
+        ),
         EditorView.lineWrapping,
         placeholder('여기에 바로 글을 쓰기 시작하세요...'),
         EditorView.contentAttributes.of({
@@ -182,7 +202,12 @@ export function MarkdownEditor({
   useEffect(() => {
     if (viewRef.current) {
       viewRef.current.dispatch({
-        effects: themeCompartment.current.reconfigure(getThemeExtension(isDark)),
+        effects: [
+          themeCompartment.current.reconfigure(getThemeExtension(isDark)),
+          highlightCompartment.current.reconfigure(
+            syntaxHighlighting(isDark ? darkHighlightStyle : lightHighlightStyle)
+          ),
+        ],
       });
     }
   }, [isDark]);

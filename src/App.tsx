@@ -271,7 +271,7 @@ export function App() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#fdfcf8] dark:bg-[#131311] text-[#1b1e23] dark:text-[#cccac2]">
       {/* Main Workspace */}
       <div className="flex-1 flex min-h-0">
         {/* LEFT PANE: Folders & Sheet List (Desktop collapsible, Mobile via tabs) */}
@@ -282,7 +282,7 @@ export function App() {
             mobileTab === 'folders' || mobileTab === 'inbox'
               ? 'flex w-full lg:flex'
               : 'hidden lg:flex'
-          } flex-col border-r border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 transition-all duration-200 shrink-0`}
+          } flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
         >
           {/* Folder Header */}
           <div className="h-12 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
@@ -425,7 +425,7 @@ export function App() {
         <main
           className={`${
             mobileTab === 'editor' ? 'flex' : 'hidden lg:flex'
-          } flex-1 flex-col min-w-0 bg-white dark:bg-zinc-950`}
+          } flex-1 flex-col min-w-0 bg-[#fdfcf8] dark:bg-[#131311]`}
         >
           {/* Minimal Top Bar */}
           <header className="h-12 px-4 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-900 shrink-0">
@@ -561,7 +561,7 @@ export function App() {
             rightOpen ? 'lg:w-64' : 'lg:w-0 lg:overflow-hidden lg:border-l-0'
           } ${
             mobileTab === 'stats' ? 'flex w-full lg:flex' : 'hidden lg:flex'
-          } flex-col border-l border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 transition-all duration-200 shrink-0`}
+          } flex-col border-l border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
         >
           <div className="h-12 px-4 flex items-center border-b border-zinc-200 dark:border-zinc-800">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -579,7 +579,7 @@ export function App() {
       </div>
 
       {/* MOBILE BOTTOM NAVIGATION BAR (< 1024px) */}
-      <nav className="lg:hidden h-14 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex items-center justify-around shrink-0">
+      <nav className="lg:hidden h-14 border-t border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#131311] flex items-center justify-around shrink-0">
         <button
           onClick={() => {
             setSelectedFolderId('inbox');

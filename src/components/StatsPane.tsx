@@ -37,7 +37,7 @@ export function StatsPane({ content, goalChars, onGoalChange }: StatsPaneProps) 
           </div>
           <div className="flex items-center justify-between pt-2 border-t border-zinc-200 dark:border-zinc-800">
             <span className="text-zinc-500 dark:text-zinc-400">200자 원고지</span>
-            <span className="font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+            <span className="font-semibold tabular-nums text-[#997f1a] dark:text-[#dfc369]">
               {stats.wongojiPages.toLocaleString()}매
             </span>
           </div>
@@ -53,9 +53,9 @@ export function StatsPane({ content, goalChars, onGoalChange }: StatsPaneProps) 
             {progress}%
           </span>
         </div>
-        <div className="w-full h-2 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden mb-3">
+        <div className="w-full h-2 bg-[#eae8e1] dark:bg-[#1c1d20] rounded-full overflow-hidden mb-3">
           <div
-            className="h-full bg-amber-500 transition-all duration-300"
+            className="h-full bg-[#d4af37] dark:bg-[#dfc369] transition-all duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
