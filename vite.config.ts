@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'Gitdeulda — Markdown Writer',
-        short_name: 'Gitdeulda',
+        name: 'WRITE',
+        short_name: 'WRITE',
         description: 'Minimalist, Ulysses-inspired cross-platform Markdown writer',
         theme_color: '#18181b',
         background_color: '#ffffff',
