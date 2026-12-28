@@ -261,30 +261,6 @@ export function MarkdownEditor({
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             onChangeRef.current(update.state.doc.toString());
-
-            // Auto-advance to next line after typing `---` (runs after IME/input finishes)
-            const head = update.state.selection.main.head;
-            const line = update.state.doc.lineAt(head);
-            if (line.text === '---' && head === line.to) {
-              const prevNonEmpty =
-                line.number > 1 &&
-                update.state.doc.line(line.number - 1).text.trim().length > 0;
-              const prefix = prevNonEmpty ? '\n' : '';
-              const nextLineExists = line.number < update.state.doc.lines;
-              const suffix = nextLineExists ? '' : '\n';
-              if (prefix || suffix) {
-                queueMicrotask(() => {
-                  const changes = [];
-                  if (prefix) changes.push({ from: line.from, to: line.from, insert: prefix });
-                  if (suffix) changes.push({ from: line.to, to: line.to, insert: suffix });
-                  const newAnchor = line.to + prefix.length + 1;
-                  update.view.dispatch({
-                    changes,
-                    selection: { anchor: Math.min(newAnchor, update.view.state.doc.length + prefix.length + suffix.length) },
-                  });
-                });
-              }
-            }
           }
         }),
       ],
