@@ -144,23 +144,6 @@ const hrPlugin = ViewPlugin.fromClass(
 );
 
 const smartQuotesHandler = EditorView.inputHandler.of((view, from, to, text) => {
-  // Auto-advance to next line when typing the 3rd hyphen of `---`
-  if (text === '-') {
-    const line = view.state.doc.lineAt(from);
-    if (line.text === '--' && from === line.to && to === line.to) {
-      const prevLineNonEmpty =
-        line.number > 1 && view.state.doc.line(line.number - 1).text.trim().length > 0;
-      const prefixNewline = prevLineNonEmpty ? '\n' : '';
-      view.dispatch({
-        changes: [
-          ...(prefixNewline ? [{ from: line.from, to: line.from, insert: prefixNewline }] : []),
-          { from, to, insert: '-\n' },
-        ],
-        selection: { anchor: from + 2 + prefixNewline.length },
-      });
-      return true;
-    }
-  }
   if (text !== '"' && text !== "'") return false;
   const prevChar = from > 0 ? view.state.sliceDoc(from - 1, from) : '';
   const isOpening = !prevChar || /[\s(\[{「『]/.test(prevChar);
@@ -278,6 +261,30 @@ export function MarkdownEditor({
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             onChangeRef.current(update.state.doc.toString());
+
+            // Auto-advance to next line after typing `---` (runs after IME/input finishes)
+            const head = update.state.selection.main.head;
+            const line = update.state.doc.lineAt(head);
+            if (line.text === '---' && head === line.to) {
+              const prevNonEmpty =
+                line.number > 1 &&
+                update.state.doc.line(line.number - 1).text.trim().length > 0;
+              const prefix = prevNonEmpty ? '\n' : '';
+              const nextLineExists = line.number < update.state.doc.lines;
+              const suffix = nextLineExists ? '' : '\n';
+              if (prefix || suffix) {
+                queueMicrotask(() => {
+                  const changes = [];
+                  if (prefix) changes.push({ from: line.from, to: line.from, insert: prefix });
+                  if (suffix) changes.push({ from: line.to, to: line.to, insert: suffix });
+                  const newAnchor = line.to + prefix.length + 1;
+                  update.view.dispatch({
+                    changes,
+                    selection: { anchor: Math.min(newAnchor, update.view.state.doc.length + prefix.length + suffix.length) },
+                  });
+                });
+              }
+            }
           }
         }),
       ],
