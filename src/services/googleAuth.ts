@@ -1,6 +1,7 @@
 const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const TOKEN_STORAGE_KEY = 'gitdeulda_google_token';
+const EXPIRES_STORAGE_KEY = 'gitdeulda_google_token_expires_at';
 
-// In-memory only — never persisted to localStorage or IndexedDB
 let accessToken: string | null = null;
 let tokenExpiresAt = 0;
 
@@ -32,8 +33,28 @@ declare global {
 }
 
 export function getAccessToken(): string | null {
+  if (!accessToken) {
+    try {
+      const storedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+      const storedExpires = Number(localStorage.getItem(EXPIRES_STORAGE_KEY) ?? '0');
+      if (storedToken && Number.isFinite(storedExpires)) {
+        accessToken = storedToken;
+        tokenExpiresAt = storedExpires;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   if (!accessToken || Date.now() >= tokenExpiresAt) {
     accessToken = null;
+    tokenExpiresAt = 0;
+    try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(EXPIRES_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     return null;
   }
   return accessToken;
@@ -71,6 +92,12 @@ export function signInWithGoogle(): Promise<string> {
         const expiresInMs = (response.expires_in ?? 3600) * 1000;
         // Refresh slightly before actual expiry
         tokenExpiresAt = Date.now() + expiresInMs - 60_000;
+        try {
+          localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
+          localStorage.setItem(EXPIRES_STORAGE_KEY, String(tokenExpiresAt));
+        } catch {
+          // Ignore storage errors
+        }
         resolve(accessToken);
       },
     });
@@ -79,9 +106,15 @@ export function signInWithGoogle(): Promise<string> {
 }
 
 export function signOutGoogle(): void {
-  const token = accessToken;
+  const token = accessToken || getAccessToken();
   accessToken = null;
   tokenExpiresAt = 0;
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(EXPIRES_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
   if (token && window.google?.accounts?.oauth2) {
     window.google.accounts.oauth2.revoke(token, () => {});
   }

@@ -144,6 +144,17 @@ const hrPlugin = ViewPlugin.fromClass(
 );
 
 const smartQuotesHandler = EditorView.inputHandler.of((view, from, to, text) => {
+  // Auto-advance to next line when typing the 3rd hyphen of `---`
+  if (text === '-') {
+    const line = view.state.doc.lineAt(from);
+    if (line.text === '--' && from === line.to && to === line.to) {
+      view.dispatch({
+        changes: { from, to, insert: '-\n' },
+        selection: { anchor: from + 2 },
+      });
+      return true;
+    }
+  }
   if (text !== '"' && text !== "'") return false;
   const prevChar = from > 0 ? view.state.sliceDoc(from - 1, from) : '';
   const isOpening = !prevChar || /[\s(\[{「『]/.test(prevChar);
