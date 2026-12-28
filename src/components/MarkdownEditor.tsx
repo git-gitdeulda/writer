@@ -240,7 +240,7 @@ export function MarkdownEditor({
           ])
         ),
         keymap.of([...defaultKeymap, ...historyKeymap]),
-        markdown(),
+        markdown({ extensions: [{ remove: ['SetextHeading'] }] }),
         hrPlugin,
         smartQuotesHandler,
         highlightCompartment.current.of(
