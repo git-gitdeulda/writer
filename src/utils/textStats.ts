@@ -6,6 +6,34 @@ export interface WritingStats {
 }
 
 /**
+ * Extracts a short auto-title (first ~10 characters, excluding Markdown symbols)
+ * from the first non-empty line of the document body.
+ */
+export function extractAutoTitle(content: string): string {
+  const lines = content.split(/\r?\n/);
+  const firstNonEmpty = lines.find((line) => line.trim().length > 0);
+  if (!firstNonEmpty) return 'Untitled Sheet';
+
+  const stripped = firstNonEmpty
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/^>\s+/, '')
+    .replace(/^[-*+]\s+/, '')
+    .replace(/^\d+\.\s+/, '')
+    .replace(/(\*\*|__|\*|_|~~|`)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .trim();
+
+  if (!stripped) return 'Untitled Sheet';
+  return stripped.length > 10 ? `${stripped.slice(0, 10)}…` : stripped;
+}
+
+export function formatTimestamp(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
  * Extracts the first non-empty line from Markdown content,
  * strips common Markdown syntax, and truncates to 55 characters.
  */

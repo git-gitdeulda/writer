@@ -23,12 +23,12 @@ import {
   PenLine,
 } from 'lucide-react';
 import { db, ensureDefaultData, generateTimestampFilename } from './db';
-import { extractPreviewLine } from './utils/textStats';
+import { extractAutoTitle, formatTimestamp } from './utils/textStats';
 import { buildSigilXhtmlDocument, downloadXhtmlFile } from './utils/sigilExport';
 import { MarkdownEditor } from './components/MarkdownEditor';
 import { StatsPane } from './components/StatsPane';
 import { signInWithGoogle, signOutGoogle, isSignedIn } from './services/googleAuth';
-import { pushSheetToDrive, syncWithDrive } from './services/driveSync';
+import { pushSheetToDrive, syncWithDrive, trashDriveFile } from './services/driveSync';
 
 type MobileTab = 'library' | 'editor' | 'stats';
 
@@ -55,7 +55,7 @@ export function App() {
     return Number.isFinite(parsed) ? Math.min(5, Math.max(-2, parsed)) : 0;
   });
   const [mobileTab, setMobileTab] = useState<MobileTab>('editor');
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+  const [viewportStyle, setViewportStyle] = useState<{ height: number; top: number } | null>(null);
 
   // Inline rename state
   const [renamingSheetId, setRenamingSheetId] = useState<string | null>(null);
@@ -86,28 +86,28 @@ export function App() {
     document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
 
-  // Keep mobile bottom toolbar above virtual keyboard using visualViewport
+  // Keep root shell locked to visualViewport on tablets/mobile so keyboard accessory bars never push header off-screen
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
 
-    const updateHeight = () => {
+    const updateViewport = () => {
       if (window.innerWidth < 1024) {
-        setViewportHeight(vv.height);
+        setViewportStyle({ height: vv.height, top: vv.offsetTop });
       } else {
-        setViewportHeight(null);
+        setViewportStyle(null);
       }
     };
 
-    updateHeight();
-    vv.addEventListener('resize', updateHeight);
-    vv.addEventListener('scroll', updateHeight);
-    window.addEventListener('resize', updateHeight);
+    updateViewport();
+    vv.addEventListener('resize', updateViewport);
+    vv.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
 
     return () => {
-      vv.removeEventListener('resize', updateHeight);
-      vv.removeEventListener('scroll', updateHeight);
-      window.removeEventListener('resize', updateHeight);
+      vv.removeEventListener('resize', updateViewport);
+      vv.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
     };
   }, []);
 
@@ -191,7 +191,18 @@ export function App() {
 
   const handleDeleteSheet = async (sheetId: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    const target = await db.sheets.get(sheetId);
     await db.sheets.delete(sheetId);
+
+    if (target?.driveId) {
+      await db.deletedDriveFiles.put({ driveId: target.driveId, deletedAt: Date.now() });
+      if (isSignedIn() && navigator.onLine) {
+        trashDriveFile(target.driveId)
+          .then(() => db.deletedDriveFiles.delete(target.driveId!))
+          .catch(() => {});
+      }
+    }
+
     if (selectedSheetId === sheetId) {
       const remaining = await db.sheets
         .where('folderId')
@@ -210,10 +221,10 @@ export function App() {
 
   const handleCommitRename = async (sheetId: string) => {
     const trimmed = renameValue.trim();
-    if (trimmed) {
-      const finalName = trimmed.endsWith('.md') ? trimmed : `${trimmed}.md`;
-      await db.sheets.update(sheetId, { filename: finalName, updatedAt: Date.now() });
-    }
+    await db.sheets.update(sheetId, {
+      customTitle: trimmed || undefined,
+      updatedAt: Date.now(),
+    });
     setRenamingSheetId(null);
   };
 
@@ -307,8 +318,12 @@ export function App() {
 
   return (
     <div
-      style={viewportHeight ? { height: `${viewportHeight}px` } : undefined}
-      className="h-screen w-screen flex flex-col overflow-hidden bg-[#fdfcf8] dark:bg-[#131311] text-[#1b1e23] dark:text-[#cccac2]"
+      style={
+        viewportStyle
+          ? { height: `${viewportStyle.height}px`, top: `${viewportStyle.top}px`, position: 'fixed', left: 0, right: 0 }
+          : undefined
+      }
+      className="h-screen h-[100dvh] w-screen flex flex-col overflow-hidden bg-[#fdfcf8] dark:bg-[#131311] text-[#1b1e23] dark:text-[#cccac2]"
     >
       {/* Main Workspace */}
       <div className="flex-1 flex min-h-0 relative">
@@ -320,15 +335,15 @@ export function App() {
           />
         )}
 
-        {/* LEFT PANE: Folders & Sheet List (Desktop fixed overlay so editor stays centered, Mobile 3/4 left drawer) */}
+        {/* LEFT PANE: Folders & Sheet List (lg: static flex so split-screen never clips, xl: fixed overlay, Mobile 3/4 left drawer) */}
         <aside
           className={`${
-            leftOpen ? 'lg:flex lg:w-72' : 'lg:hidden'
+            leftOpen ? 'lg:flex lg:w-64 xl:w-72' : 'lg:hidden'
           } ${
             mobileTab === 'library'
               ? 'flex fixed inset-y-0 left-0 w-3/4 z-30 shadow-2xl'
               : 'hidden'
-          } lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:shadow-lg flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
+          } lg:static xl:fixed xl:inset-y-0 xl:left-0 xl:z-20 xl:shadow-lg flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
         >
           {/* Folder Header */}
           <div className="h-12 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
@@ -403,9 +418,9 @@ export function App() {
             ) : (
               sheets.map((sheet) => {
                 const active = sheet.id === selectedSheetId;
-                const preview = extractPreviewLine(
-                  active ? draftContent : sheet.content
-                );
+                const displayTitle =
+                  sheet.customTitle ||
+                  extractAutoTitle(active ? draftContent : sheet.content);
                 return (
                   <div
                     key={sheet.id}
@@ -416,10 +431,10 @@ export function App() {
                         : 'hover:bg-zinc-200/50 dark:hover:bg-zinc-800/40'
                     }`}
                   >
-                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 line-clamp-2 leading-snug">
-                      {preview}
+                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate leading-snug">
+                      {displayTitle}
                     </p>
-                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500">
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500">
                       {renamingSheetId === sheet.id ? (
                         <div
                           className="flex items-center gap-1 w-full"
@@ -445,7 +460,9 @@ export function App() {
                         </div>
                       ) : (
                         <>
-                          <span className="truncate">{sheet.filename}</span>
+                          <span className="truncate tabular-nums">
+                            {formatTimestamp(sheet.updatedAt)}
+                          </span>
                           <div
                             className={`flex items-center gap-1 transition-opacity ${
                               active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
@@ -455,7 +472,7 @@ export function App() {
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setRenamingSheetId(sheet.id);
-                                setRenameValue(sheet.filename);
+                                setRenameValue(displayTitle);
                               }}
                               title="Rename"
                               className="p-0.5 hover:text-zinc-700 dark:hover:text-zinc-200"
@@ -481,10 +498,10 @@ export function App() {
         </aside>
 
         {/* CENTER PANE: Editor (Always visible on mobile so it shows behind 3/4 drawers) */}
-        <main className="flex flex-1 flex-col min-w-0 bg-[#fdfcf8] dark:bg-[#131311]">
-          {/* Minimal Top Bar (Aligned to editor max-w-2xl so fixed sidebars never cover it) */}
-          <header className="h-12 border-b border-zinc-100 dark:border-zinc-900 shrink-0">
-            <div className="h-full w-full max-w-2xl mx-auto px-6 flex items-center justify-between">
+        <main className="flex flex-1 flex-col min-w-0 overflow-hidden box-border bg-[#fdfcf8] dark:bg-[#131311]">
+          {/* Minimal Top Bar */}
+          <header className="h-12 border-b border-zinc-100 dark:border-zinc-900 shrink-0 sticky top-0 z-20 bg-[#fdfcf8] dark:bg-[#131311]">
+            <div className="h-full w-full max-w-full xl:max-w-2xl mx-auto px-3 sm:px-6 box-border flex items-center justify-between flex-nowrap overflow-x-auto gap-2">
               <div className="flex items-center gap-2">
               <button
                 onClick={() => setLeftOpen((v) => !v)}
@@ -629,15 +646,15 @@ export function App() {
           </div>
         </main>
 
-        {/* RIGHT PANE: Statistics (Desktop fixed overlay so editor stays centered, Mobile 3/4 right drawer) */}
+        {/* RIGHT PANE: Statistics (lg: static flex so split-screen never clips, xl: fixed overlay, Mobile 3/4 right drawer) */}
         <aside
           className={`${
-            rightOpen ? 'lg:flex lg:w-64' : 'lg:hidden'
+            rightOpen ? 'lg:flex lg:w-60 xl:w-64' : 'lg:hidden'
           } ${
             mobileTab === 'stats'
               ? 'flex fixed inset-y-0 right-0 w-3/4 z-30 shadow-2xl'
               : 'hidden'
-          } lg:fixed lg:inset-y-0 lg:right-0 lg:z-20 lg:shadow-lg flex-col border-l border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
+          } lg:static xl:fixed xl:inset-y-0 xl:right-0 xl:z-20 xl:shadow-lg flex-col border-l border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
         >
           <div className="h-12 px-4 flex items-center border-b border-zinc-200 dark:border-zinc-800">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

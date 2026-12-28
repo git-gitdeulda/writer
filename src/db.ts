@@ -12,6 +12,7 @@ export interface Sheet {
   id: string;
   folderId: string;
   filename: string; // e.g., 2026-12-24_2004.md
+  customTitle?: string;
   content: string;
   createdAt: number;
   updatedAt: number;
@@ -19,9 +20,15 @@ export interface Sheet {
   syncStatus: 'local' | 'synced' | 'pending';
 }
 
+export interface DeletedDriveFile {
+  driveId: string;
+  deletedAt: number;
+}
+
 export class GitdeuldaDB extends Dexie {
   folders!: Table<Folder, string>;
   sheets!: Table<Sheet, string>;
+  deletedDriveFiles!: Table<DeletedDriveFile, string>;
 
   constructor() {
     super('GitdeuldaDB');
@@ -32,6 +39,11 @@ export class GitdeuldaDB extends Dexie {
     this.version(2).stores({
       folders: 'id, name, createdAt, updatedAt',
       sheets: 'id, folderId, filename, updatedAt, syncStatus',
+    });
+    this.version(3).stores({
+      folders: 'id, name, createdAt, updatedAt',
+      sheets: 'id, folderId, filename, updatedAt, syncStatus',
+      deletedDriveFiles: 'driveId, deletedAt',
     });
   }
 }

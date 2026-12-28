@@ -1,3 +1,4 @@
+// Source of Truth: Google Drive (when signed in), synced bidirectionally with local IndexedDB.
 import { db, type Folder, type Sheet } from '../db';
 import { getAccessToken } from './googleAuth';
 
@@ -122,6 +123,17 @@ function formatConflictFilename(filename: string): string {
 }
 
 /**
+ * Move a file to trash on Google Drive.
+ */
+export async function trashDriveFile(driveId: string): Promise<void> {
+  await driveFetch(`${DRIVE_API}/files/${driveId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ trashed: true }),
+  });
+}
+
+/**
  * Push a single local sheet to Google Drive.
  */
 export async function pushSheetToDrive(sheet: Sheet): Promise<void> {
@@ -159,6 +171,19 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
 
   let conflicts = 0;
   const rootId = await findOrCreateFolder(ROOT_FOLDER_NAME);
+
+  // 0. Flush any queued local deletions to Google Drive so they are never resurrected
+  const queuedDeletes = await db.deletedDriveFiles.toArray();
+  const deletedDriveIdSet = new Set(queuedDeletes.map((d) => d.driveId));
+  for (const item of queuedDeletes) {
+    try {
+      await trashDriveFile(item.driveId);
+      await db.deletedDriveFiles.delete(item.driveId);
+      deletedDriveIdSet.delete(item.driveId);
+    } catch {
+      // Keep in queue if trashing failed (e.g. offline); still skip during pull
+    }
+  }
 
   // 1. Ensure all local folders exist on Drive
   const localFolders = await db.folders.toArray();
@@ -205,6 +230,7 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
     const remoteFiles = await listChildren(folderDriveId);
     for (const remote of remoteFiles) {
       if (remote.mimeType === 'application/vnd.google-apps.folder') continue;
+      if (deletedDriveIdSet.has(remote.id)) continue;
 
       const remoteModified = remote.modifiedTime
         ? new Date(remote.modifiedTime).getTime()

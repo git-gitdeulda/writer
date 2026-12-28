@@ -48,7 +48,9 @@
 }
 
 .cm-editor .cm-content {
-  max-width: 42rem;
+  width: 100%;
+  max-width: 720px;
+  box-sizing: border-box;
   margin: 0 auto;
   padding: 2rem 1.5rem 6rem 1.5rem;
   caret-color: currentColor;
