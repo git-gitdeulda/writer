@@ -56,7 +56,8 @@
   caret-color: currentColor;
 }
 
-.cm-hr-line {
+.cm-hr-line,
+.cm-hr-line * {
   position: relative;
   color: transparent !important;
 }

@@ -148,9 +148,15 @@ const smartQuotesHandler = EditorView.inputHandler.of((view, from, to, text) => 
   if (text === '-') {
     const line = view.state.doc.lineAt(from);
     if (line.text === '--' && from === line.to && to === line.to) {
+      const prevLineNonEmpty =
+        line.number > 1 && view.state.doc.line(line.number - 1).text.trim().length > 0;
+      const prefixNewline = prevLineNonEmpty ? '\n' : '';
       view.dispatch({
-        changes: { from, to, insert: '-\n' },
-        selection: { anchor: from + 2 },
+        changes: [
+          ...(prefixNewline ? [{ from: line.from, to: line.from, insert: prefixNewline }] : []),
+          { from, to, insert: '-\n' },
+        ],
+        selection: { anchor: from + 2 + prefixNewline.length },
       });
       return true;
     }

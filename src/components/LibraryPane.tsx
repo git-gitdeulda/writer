@@ -57,7 +57,7 @@ export function LibraryPane({
         leftOpen ? 'lg:flex lg:w-64 xl:w-72' : 'lg:hidden'
       } ${
         isMobileLibraryOpen
-          ? 'flex fixed inset-y-0 left-0 w-3/4 z-30 shadow-2xl'
+          ? 'flex absolute inset-y-0 left-0 w-3/4 z-30 shadow-2xl'
           : 'hidden'
       } lg:static xl:fixed xl:inset-y-0 xl:left-0 xl:z-20 xl:shadow-lg flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
     >
