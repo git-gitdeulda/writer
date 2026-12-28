@@ -261,6 +261,26 @@ export function MarkdownEditor({
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             onChangeRef.current(update.state.doc.toString());
+
+            // Auto-newline after typing `---` when not composing IME
+            if (!update.view.composing) {
+              const head = update.state.selection.main.head;
+              const line = update.state.doc.lineAt(head);
+              if (line.text === '---' && head === line.to) {
+                requestAnimationFrame(() => {
+                  const view = update.view;
+                  if (view.composing) return;
+                  const curHead = view.state.selection.main.head;
+                  const curLine = view.state.doc.lineAt(curHead);
+                  if (curLine.text === '---' && curHead === curLine.to) {
+                    view.dispatch({
+                      changes: { from: curLine.to, to: curLine.to, insert: '\n' },
+                      selection: { anchor: curLine.to + 1 },
+                    });
+                  }
+                });
+              }
+            }
           }
         }),
       ],
