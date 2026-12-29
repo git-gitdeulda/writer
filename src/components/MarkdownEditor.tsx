@@ -259,6 +259,7 @@ export function MarkdownEditor({
               {
                 changes: { from: line.to, to: line.to, insert: '\n' },
                 selection: { anchor: line.to + 1 },
+                scrollIntoView: true,
               },
             ];
           }

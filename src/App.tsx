@@ -313,7 +313,7 @@ export function App() {
         />
 
         {/* CENTER PANE: Editor (Always visible on mobile so it shows behind 3/4 drawers) */}
-        <main className={`flex flex-1 flex-col min-w-0 overflow-hidden box-border bg-[#fdfcf8] dark:bg-[#131311] transition-[padding] duration-200 ${leftOpen ? 'lg:pl-64 xl:pl-72' : ''}`}>
+        <main className={`flex flex-1 flex-col min-w-0 overflow-hidden box-border bg-[#fdfcf8] dark:bg-[#131311] transition-[padding] duration-200 ${leftOpen ? 'lg:pl-64 xl:pl-72 min-[1600px]:pl-0' : ''}`}>
           <EditorTopBar
             saveState={saveState}
             signedIn={signedIn}
