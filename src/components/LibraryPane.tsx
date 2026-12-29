@@ -6,6 +6,8 @@ import {
   Trash2,
   Pencil,
   Check,
+  Cloud,
+  Laptop,
 } from 'lucide-react';
 import type { Folder, Sheet } from '../db';
 import { extractAutoTitle, formatTimestamp } from '../utils/textStats';
@@ -22,7 +24,7 @@ interface LibraryPaneProps {
   goalChars: number;
   onGoalChange: (goal: number) => void;
   onSelectFolder: (folderId: string) => void;
-  onCreateFolder: () => void;
+  onCreateFolder: (storage: 'cloud' | 'local') => void;
   onDeleteFolder: (folderId: string, folderName: string, e: React.MouseEvent) => void;
   onSelectSheet: (sheetId: string) => void;
   onCreateSheet: (folderId: string) => void;
@@ -69,16 +71,9 @@ export function LibraryPane({
       {/* Folder Header */}
       <div className="h-12 shrink-0 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
         <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          Library
+          FOLDER
         </span>
         <div className="flex items-center gap-1">
-          <button
-            onClick={onCreateFolder}
-            title="New Folder"
-            className="p-1.5 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
-          >
-            <FolderPlus className="w-4 h-4" />
-          </button>
           <button
             onClick={() => onCreateSheet(selectedFolderId)}
             title="New Sheet"
@@ -89,38 +84,107 @@ export function LibraryPane({
         </div>
       </div>
 
-      {/* Folder List */}
-      <div className="p-2 space-y-0.5 border-b border-zinc-200 dark:border-zinc-800 max-h-44 overflow-y-auto shrink-0">
-        {folders.map((folder) => {
-          const active = folder.id === selectedFolderId;
-          return (
-            <div
-              key={folder.id}
-              onClick={() => onSelectFolder(folder.id)}
-              className={`group cursor-pointer w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-sm transition-colors ${
-                active
-                  ? 'bg-zinc-200/80 dark:bg-zinc-800 font-medium text-zinc-900 dark:text-zinc-100'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/40 dark:hover:bg-zinc-800/50'
-              }`}
+      {/* Folder List: 클라우드 / 내 기기 */}
+      <div className="p-2 space-y-3 border-b border-zinc-200 dark:border-zinc-800 max-h-56 overflow-y-auto shrink-0">
+        {/* 클라우드 */}
+        <div>
+          <div className="px-2 py-1 flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              <Cloud className="w-3 h-3" />
+              클라우드
+            </span>
+            <button
+              onClick={() => onCreateFolder('cloud')}
+              title="클라우드 새 폴더"
+              className="p-0.5 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <FolderIcon className="w-4 h-4 shrink-0 text-amber-500" />
-                <span className="truncate">{folder.name}</span>
-              </div>
-              {folder.id !== 'inbox' && (
-                <button
-                  onClick={(e) => onDeleteFolder(folder.id, folder.name, e)}
-                  title="Delete Folder"
-                  className={`${
-                    active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                  } p-0.5 text-zinc-400 hover:text-red-500 transition-opacity shrink-0`}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          );
-        })}
+              <FolderPlus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="space-y-0.5">
+            {folders
+              .filter((f) => f.storage === 'cloud')
+              .map((folder) => {
+                const active = folder.id === selectedFolderId;
+                return (
+                  <div
+                    key={folder.id}
+                    onClick={() => onSelectFolder(folder.id)}
+                    className={`group cursor-pointer w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-sm transition-colors ${
+                      active
+                        ? 'bg-zinc-200/80 dark:bg-zinc-800 font-medium text-zinc-900 dark:text-zinc-100'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/40 dark:hover:bg-zinc-800/50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FolderIcon className="w-4 h-4 shrink-0 text-amber-500" />
+                      <span className="truncate">{folder.name}</span>
+                    </div>
+                    <button
+                      onClick={(e) => onDeleteFolder(folder.id, folder.name, e)}
+                      title="Delete Folder"
+                      className={`${
+                        active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      } p-0.5 text-zinc-400 hover:text-red-500 transition-opacity shrink-0`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+
+        {/* 내 기기 */}
+        <div>
+          <div className="px-2 py-1 flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              <Laptop className="w-3 h-3" />
+              내 기기
+            </span>
+            <button
+              onClick={() => onCreateFolder('local')}
+              title="내 기기 새 폴더"
+              className="p-0.5 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
+            >
+              <FolderPlus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="space-y-0.5">
+            {folders
+              .filter((f) => f.storage !== 'cloud')
+              .map((folder) => {
+                const active = folder.id === selectedFolderId;
+                return (
+                  <div
+                    key={folder.id}
+                    onClick={() => onSelectFolder(folder.id)}
+                    className={`group cursor-pointer w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-sm transition-colors ${
+                      active
+                        ? 'bg-zinc-200/80 dark:bg-zinc-800 font-medium text-zinc-900 dark:text-zinc-100'
+                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/40 dark:hover:bg-zinc-800/50'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FolderIcon className="w-4 h-4 shrink-0 text-amber-500" />
+                      <span className="truncate">{folder.name}</span>
+                    </div>
+                    {folder.id !== 'inbox' && (
+                      <button
+                        onClick={(e) => onDeleteFolder(folder.id, folder.name, e)}
+                        title="Delete Folder"
+                        className={`${
+                          active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                        } p-0.5 text-zinc-400 hover:text-red-500 transition-opacity shrink-0`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        </div>
       </div>
 
       {/* Sheet List Section Header */}

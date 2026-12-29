@@ -3,6 +3,7 @@ import Dexie, { type Table } from 'dexie';
 export interface Folder {
   id: string;
   name: string;
+  storage?: 'cloud' | 'local';
   createdAt: number;
   updatedAt: number;
   driveId?: string;
@@ -45,6 +46,22 @@ export class GitdeuldaDB extends Dexie {
       sheets: 'id, folderId, filename, updatedAt, syncStatus',
       deletedDriveFiles: 'driveId, deletedAt',
     });
+    this.version(4)
+      .stores({
+        folders: 'id, name, storage, createdAt, updatedAt',
+        sheets: 'id, folderId, filename, updatedAt, syncStatus',
+        deletedDriveFiles: 'driveId, deletedAt',
+      })
+      .upgrade((tx) => {
+        return tx
+          .table('folders')
+          .toCollection()
+          .modify((folder: Folder) => {
+            if (!folder.storage) {
+              folder.storage = folder.driveId ? 'cloud' : 'local';
+            }
+          });
+      });
   }
 }
 
@@ -58,9 +75,9 @@ export async function ensureDefaultData(): Promise<void> {
   if (folderCount === 0) {
     const now = Date.now();
     await db.folders.bulkAdd([
-      { id: 'inbox', name: 'Inbox', createdAt: now, updatedAt: now },
-      { id: 'short-stories', name: 'Short Stories', createdAt: now, updatedAt: now },
-      { id: 'essays', name: 'Essays', createdAt: now, updatedAt: now },
+      { id: 'inbox', name: 'Inbox', storage: 'local', createdAt: now, updatedAt: now },
+      { id: 'short-stories', name: 'Short Stories', storage: 'local', createdAt: now, updatedAt: now },
+      { id: 'essays', name: 'Essays', storage: 'local', createdAt: now, updatedAt: now },
     ]);
 
     const firstSheetId = crypto.randomUUID();

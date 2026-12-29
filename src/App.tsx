@@ -50,7 +50,7 @@ export function App() {
 
   const saveTimerRef = useRef<number | null>(null);
 
-  // Initialize DB & seed default data
+  // Initialize DB & seed default data, then auto-sync if signed in
   useEffect(() => {
     ensureDefaultData().then(async () => {
       const latest = await db.sheets.orderBy('updatedAt').reverse().first();
@@ -60,7 +60,11 @@ export function App() {
         setDraftContent(latest.content);
       }
       setReady(true);
+      if (isSignedIn() && navigator.onLine) {
+        handleManualSync();
+      }
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Persist font size offset
@@ -138,7 +142,7 @@ export function App() {
     setMobileTab('editor');
   };
 
-  const handleCreateFolder = async () => {
+  const handleCreateFolder = async (storage: 'cloud' | 'local') => {
     const name = window.prompt('새 폴더 이름을 입력하세요:');
     if (!name || !name.trim()) return;
     const now = Date.now();
@@ -146,10 +150,14 @@ export function App() {
     await db.folders.add({
       id,
       name: name.trim(),
+      storage,
       createdAt: now,
       updatedAt: now,
     });
     setSelectedFolderId(id);
+    if (storage === 'cloud' && isSignedIn() && navigator.onLine) {
+      handleManualSync();
+    }
   };
 
   const handleDeleteFolder = async (folderId: string, folderName: string, e: React.MouseEvent) => {

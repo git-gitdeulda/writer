@@ -4,7 +4,7 @@ import { getAccessToken } from './googleAuth';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
-const ROOT_FOLDER_NAME = 'Gitdeulda_Drafts';
+const ROOT_FOLDER_NAME = 'GITDEULDA_WRITE';
 
 interface DriveFile {
   id: string;
@@ -140,7 +140,7 @@ export async function pushSheetToDrive(sheet: Sheet): Promise<void> {
   if (!getAccessToken() || !navigator.onLine) return;
 
   const folder = await db.folders.get(sheet.folderId);
-  if (!folder) return;
+  if (!folder || folder.storage !== 'cloud') return;
 
   const rootId = await findOrCreateFolder(ROOT_FOLDER_NAME);
   let folderDriveId = folder.driveId;
@@ -185,34 +185,49 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
     }
   }
 
-  // 1. Discover remote folders in /Gitdeulda_Drafts/ first (Drive-first priority)
-  const localFolders = await db.folders.toArray();
+  // 1. Discover remote folders in /GITDEULDA_WRITE/ (Drive-first for cloud folders only)
+  const cloudFolders = await db.folders.filter((f) => f.storage === 'cloud').toArray();
   const folderByDriveId = new Map<string, Folder>();
-  const localFolderByName = new Map<string, Folder>();
-  for (const f of localFolders) {
+  const pendingCloudFolders: Folder[] = [];
+  for (const f of cloudFolders) {
     if (f.driveId) {
       folderByDriveId.set(f.driveId, f);
     } else {
-      localFolderByName.set(f.name, f);
+      pendingCloudFolders.push(f);
     }
   }
 
   const rootChildren = await listChildren(rootId);
+  const remoteFolderIds = new Set<string>();
   for (const child of rootChildren) {
     if (child.mimeType !== 'application/vnd.google-apps.folder') continue;
-    if (folderByDriveId.has(child.id)) continue;
+    remoteFolderIds.add(child.id);
 
-    const existingByName = localFolderByName.get(child.name);
-    if (existingByName) {
+    const existingByDriveId = folderByDriveId.get(child.id);
+    if (existingByDriveId) {
+      // Reflect folder rename from Drive
+      if (existingByDriveId.name !== child.name) {
+        await db.folders.update(existingByDriveId.id, {
+          name: child.name,
+          updatedAt: Date.now(),
+        });
+        existingByDriveId.name = child.name;
+      }
+      continue;
+    }
+
+    const existingByNameIdx = pendingCloudFolders.findIndex((f) => f.name === child.name);
+    if (existingByNameIdx !== -1) {
+      const existingByName = pendingCloudFolders.splice(existingByNameIdx, 1)[0];
       await db.folders.update(existingByName.id, { driveId: child.id });
       existingByName.driveId = child.id;
       folderByDriveId.set(child.id, existingByName);
-      localFolderByName.delete(child.name);
     } else {
       const now = Date.now();
       const newFolder: Folder = {
         id: crypto.randomUUID(),
         name: child.name,
+        storage: 'cloud',
         createdAt: now,
         updatedAt: now,
         driveId: child.id,
@@ -222,18 +237,40 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
     }
   }
 
-  // 2. Pull/sync sheets from remote folders first
-  const localSheets = await db.sheets.toArray();
+  // Remove cloud folders that were deleted on Drive
+  for (const [driveId, folder] of Array.from(folderByDriveId.entries())) {
+    if (!remoteFolderIds.has(driveId)) {
+      await db.sheets.where('folderId').equals(folder.id).delete();
+      await db.folders.delete(folder.id);
+      folderByDriveId.delete(driveId);
+    }
+  }
+
+  // Create any newly created PWA cloud folders on Drive
+  for (const folder of pendingCloudFolders) {
+    const driveId = await findOrCreateFolder(folder.name, rootId);
+    await db.folders.update(folder.id, { driveId });
+    folder.driveId = driveId;
+    folderByDriveId.set(driveId, folder);
+  }
+
+  // 2. Pull/sync sheets from remote folders (cloud folders only)
+  const cloudFolderIds = new Set(Array.from(folderByDriveId.values()).map((f) => f.id));
+  const localCloudSheets = await db.sheets
+    .filter((s) => cloudFolderIds.has(s.folderId))
+    .toArray();
   const sheetByDriveId = new Map<string, Sheet>();
-  for (const s of localSheets) {
+  for (const s of localCloudSheets) {
     if (s.driveId) sheetByDriveId.set(s.driveId, s);
   }
 
+  const seenRemoteFileIds = new Set<string>();
   for (const [folderDriveId, folder] of folderByDriveId.entries()) {
     const remoteFiles = await listChildren(folderDriveId);
     for (const remote of remoteFiles) {
       if (remote.mimeType === 'application/vnd.google-apps.folder') continue;
       if (deletedDriveIdSet.has(remote.id)) continue;
+      seenRemoteFileIds.add(remote.id);
 
       const remoteModified = remote.modifiedTime
         ? new Date(remote.modifiedTime).getTime()
@@ -241,7 +278,6 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
       const local = sheetByDriveId.get(remote.id);
 
       if (!local) {
-        // New remote file -> pull into IndexedDB
         const content = await downloadFileContent(remote.id);
         await db.sheets.add({
           id: crypto.randomUUID(),
@@ -254,9 +290,7 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
           syncStatus: 'synced',
         });
       } else if (local.syncStatus !== 'synced') {
-        // Both local and remote may have been edited offline
         if (remoteModified > local.updatedAt) {
-          // Remote is newer: save local as conflict copy, overwrite main with remote
           conflicts++;
           await db.sheets.add({
             id: crypto.randomUUID(),
@@ -275,11 +309,9 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
             syncStatus: 'synced',
           });
         } else {
-          // Local is newer: push local to Drive
           await pushSheetToDrive(local);
         }
       } else if (remoteModified > local.updatedAt + 2000) {
-        // Remote updated while local was clean
         const remoteContent = await downloadFileContent(remote.id);
         await db.sheets.update(local.id, {
           content: remoteContent,
@@ -291,19 +323,18 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
     }
   }
 
-  // 3. Fallback: if Drive had no matching folders/files, ensure remaining local-only folders exist on Drive
-  for (const folder of localFolderByName.values()) {
-    const driveId = await findOrCreateFolder(folder.name, rootId);
-    await db.folders.update(folder.id, { driveId });
-    folder.driveId = driveId;
-    folderByDriveId.set(driveId, folder);
+  // Remove cloud sheets that were deleted on Drive
+  for (const [driveId, sheet] of sheetByDriveId.entries()) {
+    if (!seenRemoteFileIds.has(driveId)) {
+      await db.sheets.delete(sheet.id);
+    }
   }
 
-  // 4. Push any remaining local-only sheets (when Drive was empty or missing them)
-  const remainingLocal = await db.sheets
-    .filter((s) => !s.driveId || s.syncStatus !== 'synced')
+  // 3. Push any remaining unsynced cloud sheets
+  const remainingCloud = await db.sheets
+    .filter((s) => cloudFolderIds.has(s.folderId) && (!s.driveId || s.syncStatus !== 'synced'))
     .toArray();
-  for (const sheet of remainingLocal) {
+  for (const sheet of remainingCloud) {
     await pushSheetToDrive(sheet);
   }
 
