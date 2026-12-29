@@ -69,7 +69,7 @@ export function LibraryPane({
       } lg:shadow-none flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
     >
       {/* Folder Header */}
-      <div className="h-12 shrink-0 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
+      <div className="h-12 min-h-12 shrink-0 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
         <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           FOLDER
         </span>
