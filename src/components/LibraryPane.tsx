@@ -62,7 +62,7 @@ export function LibraryPane({
       } lg:static xl:fixed xl:inset-y-0 xl:left-0 xl:z-20 xl:shadow-lg flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
     >
       {/* Folder Header */}
-      <div className="h-12 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
+      <div className="h-12 shrink-0 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
         <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           Library
         </span>
@@ -85,7 +85,7 @@ export function LibraryPane({
       </div>
 
       {/* Folder List */}
-      <div className="p-2 space-y-0.5 border-b border-zinc-200 dark:border-zinc-800 max-h-44 overflow-y-auto">
+      <div className="p-2 space-y-0.5 border-b border-zinc-200 dark:border-zinc-800 max-h-44 overflow-y-auto shrink-0">
         {folders.map((folder) => {
           const active = folder.id === selectedFolderId;
           return (
@@ -119,7 +119,7 @@ export function LibraryPane({
       </div>
 
       {/* Sheet List Section Header */}
-      <div className="px-3 py-1.5 border-b border-[#eae8e1] dark:border-zinc-800 bg-black/[0.02] dark:bg-white/[0.02] flex items-center justify-between">
+      <div className="px-3 py-1.5 shrink-0 border-b border-[#eae8e1] dark:border-zinc-800 bg-black/[0.02] dark:bg-white/[0.02] flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
           Sheets ({sheets.length})
         </span>
