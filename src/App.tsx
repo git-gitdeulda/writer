@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Folder as FolderIcon, BarChart2, PenLine } from 'lucide-react';
 import { db, ensureDefaultData, generateTimestampFilename } from './db';
 import { buildSigilXhtmlDocument, downloadXhtmlFile } from './utils/sigilExport';
+import { captureDocumentAsPng } from './utils/captureImage';
 import { MarkdownEditor } from './components/MarkdownEditor';
 import { StatsPane } from './components/StatsPane';
 import { LibraryPane } from './components/LibraryPane';
@@ -251,6 +252,18 @@ export function App() {
     downloadXhtmlFile(current.filename, xhtml);
   };
 
+  const handleCaptureImage = () => {
+    const current = sheets.find((s) => s.id === selectedSheetId);
+    const title = current ? current.filename.replace(/\.[^.]+$/, '') : 'document';
+    captureDocumentAsPng({
+      title,
+      content: draftContent,
+      isDark,
+      fontSize: 17 + fontOffset,
+      centerAlign: typewriterMode,
+    });
+  };
+
   if (!ready) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-white dark:bg-zinc-950 text-zinc-400 text-sm">
@@ -312,6 +325,7 @@ export function App() {
             onToggleFocus={() => setFocusMode((f) => !f)}
             onToggleTypewriter={() => setTypewriterMode((t) => !t)}
             onExportSigil={handleExportSigil}
+            onCaptureImage={handleCaptureImage}
             onFontOffsetChange={(delta) =>
               setFontOffset((o) => Math.min(5, Math.max(-2, o + delta)))
             }

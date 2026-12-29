@@ -12,6 +12,7 @@ import {
   Eye,
   AlignCenter,
   Download,
+  Camera,
 } from 'lucide-react';
 import type { SaveState } from '../hooks/useDriveSync';
 
@@ -30,6 +31,7 @@ interface EditorTopBarProps {
   onToggleFocus: () => void;
   onToggleTypewriter: () => void;
   onExportSigil: (mergeFolder: boolean) => void;
+  onCaptureImage: () => void;
   onFontOffsetChange: (delta: number) => void;
   onToggleTheme: () => void;
   onQuickNote: () => void;
@@ -50,6 +52,7 @@ export function EditorTopBar({
   onToggleFocus,
   onToggleTypewriter,
   onExportSigil,
+  onCaptureImage,
   onFontOffsetChange,
   onToggleTheme,
   onQuickNote,
@@ -140,6 +143,13 @@ export function EditorTopBar({
             className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
           >
             <Download className="w-4 h-4" />
+          </button>
+          <button
+            onClick={onCaptureImage}
+            title="Rolling Capture (Save as PNG)"
+            className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+          >
+            <Camera className="w-4 h-4" />
           </button>
           <button
             onClick={() => onFontOffsetChange(-1)}
