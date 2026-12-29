@@ -333,8 +333,8 @@ export function App() {
             onQuickNote={() => handleCreateSheet('inbox')}
           />
 
-          {/* CodeMirror 6 Editor Area (lg+: spans full viewport width below top bar so text stays dead-center) */}
-          <div className="flex-1 overflow-y-auto lg:fixed lg:top-12 lg:bottom-0 lg:left-0 lg:right-0 lg:z-0">
+          {/* CodeMirror 6 Editor Area (responsive up to 1024px inside main so sidebars never clip text) */}
+          <div className="flex-1 overflow-y-auto">
             {selectedSheetId ? (
               <MarkdownEditor
                 sheetId={selectedSheetId}

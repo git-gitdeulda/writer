@@ -59,7 +59,7 @@ export function EditorTopBar({
 }: EditorTopBarProps) {
   return (
     <header className="h-12 border-b border-zinc-100 dark:border-zinc-900 shrink-0 sticky top-0 z-20 bg-[#fdfcf8] dark:bg-[#131311]">
-      <div className="h-full w-full max-w-full xl:max-w-2xl mx-auto px-3 sm:px-6 box-border flex items-center justify-between flex-nowrap overflow-x-auto gap-2">
+      <div className="h-full w-full max-w-[1024px] mx-auto px-3 sm:px-6 box-border flex items-center justify-between flex-nowrap overflow-x-auto gap-2">
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={onToggleLeft}
