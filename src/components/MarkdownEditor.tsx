@@ -245,12 +245,20 @@ export function MarkdownEditor({
           if (update.docChanged) {
             onChangeRef.current(update.state.doc.toString());
 
-            // Auto-newline after typing `---`
-            const isInput = update.transactions.some((tr) => tr.isUserEvent('input'));
-            if (isInput) {
+            // Auto-newline after typing `---` (works on mobile IME/DOM mutations too)
+            const isDeleteOrUndo = update.transactions.some(
+              (tr) => tr.isUserEvent('delete') || tr.isUserEvent('undo')
+            );
+            if (!isDeleteOrUndo) {
               const head = update.state.selection.main.head;
               const line = update.state.doc.lineAt(head);
-              if (line.text.trim() === '---' && head === line.to) {
+              const prevPos = Math.min(head, update.startState.doc.length);
+              const prevLine = update.startState.doc.lineAt(prevPos);
+              if (
+                line.text.trim() === '---' &&
+                head === line.to &&
+                prevLine.text.trim() !== '---'
+              ) {
                 requestAnimationFrame(() => {
                   const view = update.view;
                   const curHead = view.state.selection.main.head;

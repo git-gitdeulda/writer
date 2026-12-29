@@ -46,12 +46,16 @@ export function captureDocumentAsPng({
 }: CaptureOptions): void {
   const dpr = Math.min(window.devicePixelRatio || 2, 2);
   const contentMaxWidth = 1024;
+  const editorContainer = document.querySelector('.cm-editor');
+  const visibleWidth = editorContainer
+    ? Math.round(editorContainer.getBoundingClientRect().width)
+    : Math.min(contentMaxWidth, window.innerWidth);
+  const canvasWidth = Math.min(contentMaxWidth, Math.max(280, visibleWidth));
   const paddingX = 24;
   const headerHeight = 48;
   const paddingTop = 32;
   const paddingBottom = 56;
   const lineHeight = Math.round(fontSize * 1.75);
-  const canvasWidth = contentMaxWidth;
   const textMaxWidth = canvasWidth - paddingX * 2;
 
   const bgColor = isDark ? '#131311' : '#fdfcf8';
