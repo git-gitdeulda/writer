@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Folder as FolderIcon, PenLine } from 'lucide-react';
+import { Folder as FolderIcon, PenLine, FilePlus } from 'lucide-react';
 import { db, ensureDefaultData, generateTimestampFilename } from './db';
 import { buildSigilXhtmlDocument, downloadXhtmlFile } from './utils/sigilExport';
 import { captureDocumentAsPng } from './utils/captureImage';
@@ -39,7 +39,6 @@ export function App() {
     if (saved === 'light') return false;
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   });
-  const [goalChars, setGoalChars] = useState(2000);
   const [fontOffset, setFontOffset] = useState<number>(() => {
     const saved = localStorage.getItem('gitdeulda_font_offset');
     const parsed = saved ? Number(saved) : 0;
@@ -304,13 +303,12 @@ export function App() {
         <LibraryPane
           leftOpen={leftOpen}
           isMobileLibraryOpen={mobileTab === 'library'}
+          signedIn={signedIn}
           folders={folders}
           sheets={sheets}
           selectedFolderId={selectedFolderId}
           selectedSheetId={selectedSheetId}
           draftContent={draftContent}
-          goalChars={goalChars}
-          onGoalChange={setGoalChars}
           onSelectFolder={setSelectedFolderId}
           onCreateFolder={handleCreateFolder}
           onDeleteFolder={handleDeleteFolder}
@@ -321,7 +319,11 @@ export function App() {
         />
 
         {/* CENTER PANE: Editor (Always visible on mobile so it shows behind 3/4 drawers) */}
-        <main className="flex flex-1 flex-col min-w-0 overflow-hidden box-border bg-[#fdfcf8] dark:bg-[#131311]">
+        <main
+          className={`flex flex-1 flex-col min-w-0 overflow-hidden box-border bg-[#fdfcf8] dark:bg-[#131311] transition-[padding] duration-200 ${
+            leftOpen ? 'lg:pl-64 xl:pl-72 min-[1600px]:!pl-0' : ''
+          }`}
+        >
           <EditorTopBar
             saveState={saveState}
             signedIn={signedIn}
@@ -396,6 +398,14 @@ export function App() {
           }`}
         >
           <PenLine className="w-4 h-4" />
+        </button>
+        <button
+          onClick={() => handleCreateSheet(selectedFolderId)}
+          title="New Sheet"
+          aria-label="New Sheet"
+          className="p-1.5 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+        >
+          <FilePlus className="w-4 h-4" />
         </button>
       </nav>
     </div>

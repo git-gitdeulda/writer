@@ -16,13 +16,12 @@ import { StatsPane } from './StatsPane';
 interface LibraryPaneProps {
   leftOpen: boolean;
   isMobileLibraryOpen: boolean;
+  signedIn: boolean;
   folders: Folder[];
   sheets: Sheet[];
   selectedFolderId: string;
   selectedSheetId: string | null;
   draftContent: string;
-  goalChars: number;
-  onGoalChange: (goal: number) => void;
   onSelectFolder: (folderId: string) => void;
   onCreateFolder: (storage: 'cloud' | 'local') => void;
   onDeleteFolder: (folderId: string, folderName: string, e: React.MouseEvent) => void;
@@ -35,13 +34,12 @@ interface LibraryPaneProps {
 export function LibraryPane({
   leftOpen,
   isMobileLibraryOpen,
+  signedIn,
   folders,
   sheets,
   selectedFolderId,
   selectedSheetId,
   draftContent,
-  goalChars,
-  onGoalChange,
   onSelectFolder,
   onCreateFolder,
   onDeleteFolder,
@@ -61,7 +59,7 @@ export function LibraryPane({
   return (
     <aside
       className={`${
-        leftOpen ? 'lg:flex lg:w-64 xl:w-72 lg:fixed lg:inset-y-0 lg:left-0 lg:z-20' : 'lg:hidden'
+        leftOpen ? 'lg:flex lg:w-64 xl:w-72 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30' : 'lg:hidden'
       } ${
         isMobileLibraryOpen
           ? 'flex fixed inset-y-0 left-0 w-3/4 z-30 shadow-2xl'
@@ -73,15 +71,6 @@ export function LibraryPane({
         <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           FOLDER
         </span>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => onCreateSheet(selectedFolderId)}
-            title="New Sheet"
-            className="p-1.5 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
-          >
-            <FilePlus className="w-4 h-4" />
-          </button>
-        </div>
       </div>
 
       {/* Folder List: 클라우드 / 내 기기 */}
@@ -95,8 +84,13 @@ export function LibraryPane({
             </span>
             <button
               onClick={() => onCreateFolder('cloud')}
-              title="클라우드 새 폴더"
-              className="p-0.5 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
+              disabled={!signedIn}
+              title={signedIn ? '클라우드 새 폴더' : '로그인 후 사용 가능'}
+              className={`p-0.5 rounded transition-opacity ${
+                signedIn
+                  ? 'hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'
+                  : 'text-zinc-300 dark:text-zinc-600 opacity-40 cursor-not-allowed'
+              }`}
             >
               <FolderPlus className="w-3.5 h-3.5" />
             </button>
@@ -188,10 +182,17 @@ export function LibraryPane({
       </div>
 
       {/* Sheet List Section Header */}
-      <div className="px-3 py-1.5 shrink-0 border-b border-[#eae8e1] dark:border-zinc-800 bg-black/[0.02] dark:bg-white/[0.02] flex items-center justify-between">
+      <div className="px-4 py-1.5 shrink-0 border-b border-[#eae8e1] dark:border-zinc-800 bg-black/[0.02] dark:bg-white/[0.02] flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
           Sheets ({sheets.length})
         </span>
+        <button
+          onClick={() => onCreateSheet(selectedFolderId)}
+          title="New Sheet"
+          className="hidden lg:inline-flex p-0.5 rounded hover:bg-zinc-200/70 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
+        >
+          <FilePlus className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* Sheet List */}
@@ -203,6 +204,8 @@ export function LibraryPane({
         ) : (
           sheets.map((sheet) => {
             const active = sheet.id === selectedSheetId;
+            const folder = folders.find((f) => f.id === sheet.folderId);
+            const isCloud = folder?.storage === 'cloud';
             const displayTitle =
               sheet.customTitle ||
               extractAutoTitle(active ? draftContent : sheet.content);
@@ -245,8 +248,13 @@ export function LibraryPane({
                     </div>
                   ) : (
                     <>
-                      <span className="truncate tabular-nums">
-                        {formatTimestamp(sheet.updatedAt)}
+                      <span className="flex items-center gap-1.5 truncate tabular-nums">
+                        {isCloud ? (
+                          <Cloud className="w-3 h-3 shrink-0" />
+                        ) : (
+                          <Laptop className="w-3 h-3 shrink-0" />
+                        )}
+                        <span className="truncate">{formatTimestamp(sheet.updatedAt)}</span>
                       </span>
                       <div
                         className={`flex items-center gap-1 transition-opacity ${
@@ -283,11 +291,7 @@ export function LibraryPane({
 
       {/* Overview / Statistics at bottom of left sidebar */}
       <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 max-h-80 overflow-y-auto">
-        <StatsPane
-          content={draftContent}
-          goalChars={goalChars}
-          onGoalChange={onGoalChange}
-        />
+        <StatsPane content={draftContent} />
       </div>
     </aside>
   );

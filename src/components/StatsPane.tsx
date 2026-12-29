@@ -2,16 +2,13 @@ import { computeWritingStats } from '../utils/textStats';
 
 interface StatsPaneProps {
   content: string;
-  goalChars: number;
-  onGoalChange: (goal: number) => void;
 }
 
-export function StatsPane({ content, goalChars, onGoalChange }: StatsPaneProps) {
+export function StatsPane({ content }: StatsPaneProps) {
   const stats = computeWritingStats(content);
-  const progress = goalChars > 0 ? Math.min(100, Math.round((stats.charsWithSpaces / goalChars) * 100)) : 0;
 
   return (
-    <div className="p-4 space-y-6 text-sm text-zinc-700 dark:text-zinc-300">
+    <div className="p-4 text-sm text-zinc-700 dark:text-zinc-300">
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-3">
           Statistics
@@ -42,34 +39,6 @@ export function StatsPane({ content, goalChars, onGoalChange }: StatsPaneProps) 
             </span>
           </div>
         </div>
-      </div>
-
-      <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            Writing Goal
-          </span>
-          <span className="text-xs font-medium tabular-nums text-zinc-500 dark:text-zinc-400">
-            {progress}%
-          </span>
-        </div>
-        <div className="w-full h-2 bg-[#eae8e1] dark:bg-[#1c1d20] rounded-full overflow-hidden mb-3">
-          <div
-            className="h-full bg-[#d4af37] dark:bg-[#dfc369] transition-all duration-300"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-        <label className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-          <span>목표 글자 수</span>
-          <input
-            type="number"
-            min={100}
-            step={500}
-            value={goalChars}
-            onChange={(e) => onGoalChange(Math.max(0, Number(e.target.value)))}
-            className="w-24 px-2 py-1 text-right rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 tabular-nums focus:outline-none focus:ring-1 focus:ring-amber-500"
-          />
-        </label>
       </div>
     </div>
   );
