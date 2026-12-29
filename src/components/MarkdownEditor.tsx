@@ -245,17 +245,17 @@ export function MarkdownEditor({
           if (update.docChanged) {
             onChangeRef.current(update.state.doc.toString());
 
-            // Auto-newline after typing `---` when not composing IME
-            if (!update.view.composing) {
+            // Auto-newline after typing `---`
+            const isInput = update.transactions.some((tr) => tr.isUserEvent('input'));
+            if (isInput) {
               const head = update.state.selection.main.head;
               const line = update.state.doc.lineAt(head);
-              if (line.text === '---' && head === line.to) {
+              if (line.text.trim() === '---' && head === line.to) {
                 requestAnimationFrame(() => {
                   const view = update.view;
-                  if (view.composing) return;
                   const curHead = view.state.selection.main.head;
                   const curLine = view.state.doc.lineAt(curHead);
-                  if (curLine.text === '---' && curHead === curLine.to) {
+                  if (curLine.text.trim() === '---' && curHead === curLine.to) {
                     view.dispatch({
                       changes: { from: curLine.to, to: curLine.to, insert: '\n' },
                       selection: { anchor: curLine.to + 1 },
