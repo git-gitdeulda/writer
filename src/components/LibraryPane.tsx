@@ -57,9 +57,9 @@ export function LibraryPane({
         leftOpen ? 'lg:flex lg:w-64 xl:w-72' : 'lg:hidden'
       } ${
         isMobileLibraryOpen
-          ? 'flex absolute inset-y-0 left-0 w-3/4 z-30 shadow-2xl'
+          ? 'flex fixed inset-y-0 left-0 w-3/4 z-30 shadow-2xl'
           : 'hidden'
-      } lg:static flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
+      } lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:shadow-lg flex-col border-r border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
     >
       {/* Folder Header */}
       <div className="h-12 shrink-0 px-3 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800">
