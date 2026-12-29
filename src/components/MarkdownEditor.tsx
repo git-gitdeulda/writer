@@ -93,18 +93,24 @@ const focusModePlugin = ViewPlugin.fromClass(
   }
 );
 
-const typewriterScrollExtension = EditorView.updateListener.of((update) => {
-  if (update.selectionSet || update.docChanged) {
-    const head = update.state.selection.main.head;
-    const coords = update.view.coordsAtPos(head);
+const scrollCursorToCenter = (view: EditorView, smooth = true) => {
+  requestAnimationFrame(() => {
+    const head = view.state.selection.main.head;
+    const coords = view.coordsAtPos(head);
     if (!coords) return;
-    const scroller = update.view.scrollDOM;
+    const scroller = view.scrollDOM;
     const rect = scroller.getBoundingClientRect();
     const targetY = rect.top + rect.height * 0.45;
     const delta = coords.top - targetY;
     if (Math.abs(delta) > 12) {
-      scroller.scrollBy({ top: delta, behavior: 'smooth' });
+      scroller.scrollBy({ top: delta, behavior: smooth ? 'smooth' : 'auto' });
     }
+  });
+};
+
+const typewriterScrollExtension = EditorView.updateListener.of((update) => {
+  if (update.selectionSet || update.docChanged) {
+    scrollCursorToCenter(update.view, true);
   }
 });
 
@@ -331,13 +337,16 @@ export function MarkdownEditor({
           typewriterMode ? typewriterScrollExtension : []
         ),
       });
+      if (typewriterMode) {
+        scrollCursorToCenter(viewRef.current, true);
+      }
     }
   }, [typewriterMode]);
 
   return (
     <div
       ref={containerRef}
-      className="editor-content h-full w-full"
+      className={`editor-content h-full w-full ${typewriterMode ? 'typewriter-mode' : ''}`}
     />
   );
 }

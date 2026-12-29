@@ -45,6 +45,7 @@
   line-height: 1.75;
   letter-spacing: -0.02em;
   word-break: keep-all;
+  justify-content: center;
 }
 
 .cm-editor .cm-content {
@@ -54,6 +55,11 @@
   margin: 0 auto;
   padding: 2rem 1.5rem 6rem 1.5rem;
   caret-color: currentColor;
+}
+
+.typewriter-mode .cm-editor .cm-content {
+  padding-top: 40vh;
+  padding-bottom: 50vh;
 }
 
 .cm-hr-line,

@@ -185,27 +185,30 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
     }
   }
 
-  // 1. Ensure all local folders exist on Drive
+  // 1. Discover remote folders in /Gitdeulda_Drafts/ first (Drive-first priority)
   const localFolders = await db.folders.toArray();
   const folderByDriveId = new Map<string, Folder>();
-
-  for (const folder of localFolders) {
-    let driveId = folder.driveId;
-    if (!driveId) {
-      driveId = await findOrCreateFolder(folder.name, rootId);
-      await db.folders.update(folder.id, { driveId });
-      folder.driveId = driveId;
+  const localFolderByName = new Map<string, Folder>();
+  for (const f of localFolders) {
+    if (f.driveId) {
+      folderByDriveId.set(f.driveId, f);
+    } else {
+      localFolderByName.set(f.name, f);
     }
-    folderByDriveId.set(driveId, folder);
   }
 
-  // 2. Discover any remote-only folders in /Gitdeulda_Drafts/
   const rootChildren = await listChildren(rootId);
   for (const child of rootChildren) {
-    if (
-      child.mimeType === 'application/vnd.google-apps.folder' &&
-      !folderByDriveId.has(child.id)
-    ) {
+    if (child.mimeType !== 'application/vnd.google-apps.folder') continue;
+    if (folderByDriveId.has(child.id)) continue;
+
+    const existingByName = localFolderByName.get(child.name);
+    if (existingByName) {
+      await db.folders.update(existingByName.id, { driveId: child.id });
+      existingByName.driveId = child.id;
+      folderByDriveId.set(child.id, existingByName);
+      localFolderByName.delete(child.name);
+    } else {
       const now = Date.now();
       const newFolder: Folder = {
         id: crypto.randomUUID(),
@@ -219,7 +222,7 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
     }
   }
 
-  // 3. Sync sheets per folder
+  // 2. Pull/sync sheets from remote folders first
   const localSheets = await db.sheets.toArray();
   const sheetByDriveId = new Map<string, Sheet>();
   for (const s of localSheets) {
@@ -288,7 +291,15 @@ export async function syncWithDrive(): Promise<{ conflicts: number }> {
     }
   }
 
-  // 4. Push any remaining local-only sheets (no driveId yet)
+  // 3. Fallback: if Drive had no matching folders/files, ensure remaining local-only folders exist on Drive
+  for (const folder of localFolderByName.values()) {
+    const driveId = await findOrCreateFolder(folder.name, rootId);
+    await db.folders.update(folder.id, { driveId });
+    folder.driveId = driveId;
+    folderByDriveId.set(driveId, folder);
+  }
+
+  // 4. Push any remaining local-only sheets (when Drive was empty or missing them)
   const remainingLocal = await db.sheets
     .filter((s) => !s.driveId || s.syncStatus !== 'synced')
     .toArray();
