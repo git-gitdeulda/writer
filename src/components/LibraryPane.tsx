@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { Folder, Sheet } from '../db';
 import { extractAutoTitle, formatTimestamp } from '../utils/textStats';
+import { StatsPane } from './StatsPane';
 
 interface LibraryPaneProps {
   leftOpen: boolean;
@@ -18,6 +19,8 @@ interface LibraryPaneProps {
   selectedFolderId: string;
   selectedSheetId: string | null;
   draftContent: string;
+  goalChars: number;
+  onGoalChange: (goal: number) => void;
   onSelectFolder: (folderId: string) => void;
   onCreateFolder: () => void;
   onDeleteFolder: (folderId: string, folderName: string, e: React.MouseEvent) => void;
@@ -35,6 +38,8 @@ export function LibraryPane({
   selectedFolderId,
   selectedSheetId,
   draftContent,
+  goalChars,
+  onGoalChange,
   onSelectFolder,
   onCreateFolder,
   onDeleteFolder,
@@ -210,6 +215,15 @@ export function LibraryPane({
             );
           })
         )}
+      </div>
+
+      {/* Overview / Statistics at bottom of left sidebar */}
+      <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 max-h-80 overflow-y-auto">
+        <StatsPane
+          content={draftContent}
+          goalChars={goalChars}
+          onGoalChange={onGoalChange}
+        />
       </div>
     </aside>
   );

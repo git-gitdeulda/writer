@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Folder as FolderIcon, BarChart2, PenLine } from 'lucide-react';
+import { Folder as FolderIcon, PenLine } from 'lucide-react';
 import { db, ensureDefaultData, generateTimestampFilename } from './db';
 import { buildSigilXhtmlDocument, downloadXhtmlFile } from './utils/sigilExport';
 import { captureDocumentAsPng } from './utils/captureImage';
 import { MarkdownEditor } from './components/MarkdownEditor';
-import { StatsPane } from './components/StatsPane';
 import { LibraryPane } from './components/LibraryPane';
 import { EditorTopBar } from './components/EditorTopBar';
 import { useDriveSync } from './hooks/useDriveSync';
 import { isSignedIn } from './services/googleAuth';
 import { trashDriveFile } from './services/driveSync';
 
-type MobileTab = 'library' | 'editor' | 'stats';
+type MobileTab = 'library' | 'editor';
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -32,10 +31,12 @@ export function App() {
 
   // Layout & Theme state
   const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
   const [focusMode, setFocusMode] = useState(false);
   const [typewriterMode, setTypewriterMode] = useState(false);
   const [isDark, setIsDark] = useState(() => {
+    const saved = localStorage.getItem('gitdeulda_theme');
+    if (saved === 'dark') return true;
+    if (saved === 'light') return false;
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   });
   const [goalChars, setGoalChars] = useState(2000);
@@ -67,9 +68,10 @@ export function App() {
     localStorage.setItem('gitdeulda_font_offset', String(fontOffset));
   }, [fontOffset]);
 
-  // Sync dark class on <html>
+  // Sync dark class on <html> and persist user choice
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
+    localStorage.setItem('gitdeulda_theme', isDark ? 'dark' : 'light');
   }, [isDark]);
 
   // Keep root shell locked to visualViewport on tablets/mobile so keyboard accessory bars never push header off-screen
@@ -283,8 +285,8 @@ export function App() {
     >
       {/* Main Workspace */}
       <div className="flex-1 flex min-h-0 relative">
-        {/* Mobile Backdrop for Left Library / Right Stats Drawers */}
-        {(mobileTab === 'library' || mobileTab === 'stats') && (
+        {/* Mobile Backdrop for Left Library Drawer */}
+        {mobileTab === 'library' && (
           <div
             onClick={() => setMobileTab('editor')}
             className="lg:hidden fixed inset-0 z-20 bg-black/40 backdrop-blur-[1px]"
@@ -299,6 +301,8 @@ export function App() {
           selectedFolderId={selectedFolderId}
           selectedSheetId={selectedSheetId}
           draftContent={draftContent}
+          goalChars={goalChars}
+          onGoalChange={setGoalChars}
           onSelectFolder={setSelectedFolderId}
           onCreateFolder={handleCreateFolder}
           onDeleteFolder={handleDeleteFolder}
@@ -318,7 +322,6 @@ export function App() {
             isDark={isDark}
             fontOffset={fontOffset}
             onToggleLeft={() => setLeftOpen((v) => !v)}
-            onToggleRight={() => setRightOpen((v) => !v)}
             onManualSync={handleManualSync}
             onSignIn={handleGoogleSignIn}
             onSignOut={handleGoogleSignOut}
@@ -358,30 +361,6 @@ export function App() {
             )}
           </div>
         </main>
-
-        {/* RIGHT PANE: Statistics (lg+: static flex column so top bar is never covered, Mobile 3/4 full-height right drawer) */}
-        <aside
-          className={`${
-            rightOpen ? 'lg:flex lg:w-60 xl:w-64' : 'lg:hidden'
-          } ${
-            mobileTab === 'stats'
-              ? 'flex fixed inset-y-0 right-0 w-3/4 z-30 shadow-2xl'
-              : 'hidden'
-          } lg:relative lg:inset-auto lg:z-20 lg:shadow-none flex-col border-l border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
-        >
-          <div className="h-12 px-4 flex items-center border-b border-zinc-200 dark:border-zinc-800">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Overview
-            </span>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            <StatsPane
-              content={draftContent}
-              goalChars={goalChars}
-              onGoalChange={setGoalChars}
-            />
-          </div>
-        </aside>
       </div>
 
       {/* MOBILE BOTTOM NAVIGATION BAR (< 1024px) */}
@@ -409,18 +388,6 @@ export function App() {
           }`}
         >
           <PenLine className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => setMobileTab((t) => (t === 'stats' ? 'editor' : 'stats'))}
-          title="Stats"
-          aria-label="Stats"
-          className={`p-1.5 ${
-            mobileTab === 'stats'
-              ? 'text-[#997f1a] dark:text-[#dfc369]'
-              : 'text-zinc-500'
-          }`}
-        >
-          <BarChart2 className="w-4 h-4" />
         </button>
       </nav>
     </div>

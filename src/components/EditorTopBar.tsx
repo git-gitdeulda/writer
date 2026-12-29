@@ -1,7 +1,6 @@
 import {
   FilePlus,
   PanelLeft,
-  PanelRight,
   Sun,
   Moon,
   Cloud,
@@ -24,7 +23,6 @@ interface EditorTopBarProps {
   isDark: boolean;
   fontOffset: number;
   onToggleLeft: () => void;
-  onToggleRight: () => void;
   onManualSync: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
@@ -45,7 +43,6 @@ export function EditorTopBar({
   isDark,
   fontOffset,
   onToggleLeft,
-  onToggleRight,
   onManualSync,
   onSignIn,
   onSignOut,
@@ -173,13 +170,6 @@ export function EditorTopBar({
             className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <button
-            onClick={onToggleRight}
-            title="Toggle Statistics"
-            className="hidden lg:inline-flex p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
-          >
-            <PanelRight className="w-4 h-4" />
           </button>
         </div>
       </div>
