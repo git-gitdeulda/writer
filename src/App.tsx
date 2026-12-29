@@ -319,8 +319,8 @@ export function App() {
             onQuickNote={() => handleCreateSheet('inbox')}
           />
 
-          {/* CodeMirror 6 Editor Area */}
-          <div className="flex-1 overflow-y-auto">
+          {/* CodeMirror 6 Editor Area (lg+: spans full viewport width below top bar so text stays dead-center) */}
+          <div className="flex-1 overflow-y-auto lg:fixed lg:top-12 lg:bottom-0 lg:left-0 lg:right-0 lg:z-0">
             {selectedSheetId ? (
               <MarkdownEditor
                 sheetId={selectedSheetId}
@@ -353,7 +353,7 @@ export function App() {
             mobileTab === 'stats'
               ? 'flex fixed inset-y-0 right-0 w-3/4 z-30 shadow-2xl'
               : 'hidden'
-          } lg:static lg:inset-auto lg:z-auto lg:shadow-none flex-col border-l border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
+          } lg:relative lg:inset-auto lg:z-20 lg:shadow-none flex-col border-l border-[#eae8e1] dark:border-zinc-800 bg-[#fdfcf8] dark:bg-[#1c1d20] transition-all duration-200 shrink-0`}
         >
           <div className="h-12 px-4 flex items-center border-b border-zinc-200 dark:border-zinc-800">
             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

@@ -93,27 +93,6 @@ const focusModePlugin = ViewPlugin.fromClass(
   }
 );
 
-const scrollCursorToCenter = (view: EditorView, smooth = true) => {
-  requestAnimationFrame(() => {
-    const head = view.state.selection.main.head;
-    const coords = view.coordsAtPos(head);
-    if (!coords) return;
-    const scroller = view.scrollDOM;
-    const rect = scroller.getBoundingClientRect();
-    const targetY = rect.top + rect.height * 0.45;
-    const delta = coords.top - targetY;
-    if (Math.abs(delta) > 12) {
-      scroller.scrollBy({ top: delta, behavior: smooth ? 'smooth' : 'auto' });
-    }
-  });
-};
-
-const typewriterScrollExtension = EditorView.updateListener.of((update) => {
-  if (update.selectionSet || update.docChanged) {
-    scrollCursorToCenter(update.view, true);
-  }
-});
-
 const hrLineDeco = Decoration.line({ class: 'cm-hr-line' });
 
 function buildHrDecorations(view: EditorView): DecorationSet {
@@ -261,9 +240,7 @@ export function MarkdownEditor({
         }),
         themeCompartment.current.of(getThemeExtension(isDark, fontSize)),
         focusCompartment.current.of(focusMode ? focusModePlugin : []),
-        typewriterCompartment.current.of(
-          typewriterMode ? typewriterScrollExtension : []
-        ),
+        typewriterCompartment.current.of([]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             onChangeRef.current(update.state.doc.toString());
@@ -333,13 +310,8 @@ export function MarkdownEditor({
   useEffect(() => {
     if (viewRef.current) {
       viewRef.current.dispatch({
-        effects: typewriterCompartment.current.reconfigure(
-          typewriterMode ? typewriterScrollExtension : []
-        ),
+        effects: typewriterCompartment.current.reconfigure([]),
       });
-      if (typewriterMode) {
-        scrollCursorToCenter(viewRef.current, true);
-      }
     }
   }, [typewriterMode]);
 

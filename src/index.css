@@ -50,16 +50,16 @@
 
 .cm-editor .cm-content {
   width: 100%;
-  max-width: 720px;
+  max-width: 1024px;
   box-sizing: border-box;
   margin: 0 auto;
   padding: 2rem 1.5rem 6rem 1.5rem;
   caret-color: currentColor;
 }
 
-.typewriter-mode .cm-editor .cm-content {
-  padding-top: 40vh;
-  padding-bottom: 50vh;
+.typewriter-mode .cm-editor .cm-content,
+.typewriter-mode .cm-editor .cm-line {
+  text-align: center;
 }
 
 .cm-hr-line,

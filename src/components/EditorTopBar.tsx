@@ -93,8 +93,8 @@ export function EditorTopBar({
               </button>
               <button
                 onClick={onSignOut}
-                title="Sign out of Google"
-                className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
+                title="Signed in with Google (Click to sign out)"
+                className="p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-amber-500"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -127,7 +127,7 @@ export function EditorTopBar({
           </button>
           <button
             onClick={onToggleTypewriter}
-            title="Typewriter Mode (Keep cursor centered)"
+            title="Center Align (Align text to center)"
             className={`p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 ${
               typewriterMode ? 'text-amber-500' : 'text-zinc-500'
             }`}
