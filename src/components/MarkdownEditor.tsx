@@ -241,37 +241,32 @@ export function MarkdownEditor({
         themeCompartment.current.of(getThemeExtension(isDark, fontSize)),
         focusCompartment.current.of(focusMode ? focusModePlugin : []),
         typewriterCompartment.current.of([]),
+        EditorState.transactionFilter.of((tr) => {
+          if (!tr.docChanged || tr.isUserEvent('delete') || tr.isUserEvent('undo')) {
+            return tr;
+          }
+          const head = tr.newSelection.main.head;
+          const line = tr.newDoc.lineAt(head);
+          const prevPos = Math.min(head, tr.startState.doc.length);
+          const prevLine = tr.startState.doc.lineAt(prevPos);
+          if (
+            line.text.trim() === '---' &&
+            head === line.to &&
+            prevLine.text.trim() !== '---'
+          ) {
+            return [
+              tr,
+              {
+                changes: { from: line.to, to: line.to, insert: '\n' },
+                selection: { anchor: line.to + 1 },
+              },
+            ];
+          }
+          return tr;
+        }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             onChangeRef.current(update.state.doc.toString());
-
-            // Auto-newline after typing `---` (works on mobile IME/DOM mutations too)
-            const isDeleteOrUndo = update.transactions.some(
-              (tr) => tr.isUserEvent('delete') || tr.isUserEvent('undo')
-            );
-            if (!isDeleteOrUndo) {
-              const head = update.state.selection.main.head;
-              const line = update.state.doc.lineAt(head);
-              const prevPos = Math.min(head, update.startState.doc.length);
-              const prevLine = update.startState.doc.lineAt(prevPos);
-              if (
-                line.text.trim() === '---' &&
-                head === line.to &&
-                prevLine.text.trim() !== '---'
-              ) {
-                requestAnimationFrame(() => {
-                  const view = update.view;
-                  const curHead = view.state.selection.main.head;
-                  const curLine = view.state.doc.lineAt(curHead);
-                  if (curLine.text.trim() === '---' && curHead === curLine.to) {
-                    view.dispatch({
-                      changes: { from: curLine.to, to: curLine.to, insert: '\n' },
-                      selection: { anchor: curLine.to + 1 },
-                    });
-                  }
-                });
-              }
-            }
           }
         }),
       ],

@@ -313,9 +313,8 @@ export function App() {
         />
 
         {/* CENTER PANE: Editor (Always visible on mobile so it shows behind 3/4 drawers) */}
-        <main className="flex flex-1 flex-col min-w-0 overflow-hidden box-border bg-[#fdfcf8] dark:bg-[#131311]">
-          <div className={leftOpen ? 'lg:pl-64 xl:pl-72' : ''}>
-            <EditorTopBar
+        <main className={`flex flex-1 flex-col min-w-0 overflow-hidden box-border bg-[#fdfcf8] dark:bg-[#131311] transition-[padding] duration-200 ${leftOpen ? 'lg:pl-64 xl:pl-72' : ''}`}>
+          <EditorTopBar
             saveState={saveState}
             signedIn={signedIn}
             focusMode={focusMode}
@@ -336,7 +335,6 @@ export function App() {
             onToggleTheme={() => setIsDark((d) => !d)}
             onQuickNote={() => handleCreateSheet('inbox')}
           />
-          </div>
 
           {/* CodeMirror 6 Editor Area (responsive up to 1024px inside main so sidebars never clip text) */}
           <div className="flex-1 overflow-y-auto">
