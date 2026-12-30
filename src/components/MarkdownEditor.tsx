@@ -321,7 +321,7 @@ export function MarkdownEditor({
   return (
     <div
       ref={containerRef}
-      className={`editor-content h-full w-full ${typewriterMode ? 'typewriter-mode' : ''}`}
+      className={`editor-content h-full w-full ${typewriterMode ? 'typewriter-mode' : ''} ${focusMode ? 'focus-mode' : ''}`}
     />
   );
 }

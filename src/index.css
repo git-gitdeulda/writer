@@ -66,6 +66,14 @@
   text-align: center;
 }
 
+.focus-mode .cm-editor .cm-content {
+  caret-color: transparent;
+}
+
+.focus-mode .cm-editor .cm-cursorLayer {
+  display: none;
+}
+
 .cm-hr-line,
 .cm-hr-line * {
   position: relative;
