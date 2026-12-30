@@ -62,7 +62,10 @@ export function EditorTopBar({
           >
             <PanelLeft className="w-4 h-4" />
           </button>
-          <span className="text-xs text-zinc-400 dark:text-zinc-500 flex items-center gap-1.5 whitespace-nowrap">
+          <span
+            data-capture-status
+            className="text-xs text-zinc-400 dark:text-zinc-500 flex items-center gap-1.5 whitespace-nowrap"
+          >
             {saveState === 'error' ? (
               <CloudOff className="w-3.5 h-3.5 text-red-500" />
             ) : (
