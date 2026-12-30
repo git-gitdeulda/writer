@@ -37,13 +37,113 @@ function wrapLine(
   return lines;
 }
 
-export function captureDocumentAsPng({
+function loadSvgImage(svg: SVGSVGElement, color: string, width: number, height: number): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', String(width));
+    clone.setAttribute('height', String(height));
+    clone.style.color = color;
+    if (!clone.getAttribute('stroke') || clone.getAttribute('stroke') === 'currentColor') {
+      clone.setAttribute('stroke', color);
+    }
+
+    const serialized = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    img.src = url;
+  });
+}
+
+async function drawToolbar(
+  ctx: CanvasRenderingContext2D,
+  canvasWidth: number,
+  paddingX: number,
+  headerHeight: number
+): Promise<void> {
+  const toolbarEl = document.querySelector('[data-capture-toolbar]');
+  if (!toolbarEl) return;
+
+  const toolbarRect = toolbarEl.getBoundingClientRect();
+  const buttons = Array.from(toolbarEl.querySelectorAll('button'));
+
+  for (const btn of buttons) {
+    const btnRect = btn.getBoundingClientRect();
+    if (btnRect.width === 0 || btnRect.height === 0) continue;
+
+    const offsetFromRight = toolbarRect.right - btnRect.right;
+    const btnX = canvasWidth - paddingX - offsetFromRight - btnRect.width;
+    const btnY = (headerHeight - btnRect.height) / 2;
+    const style = getComputedStyle(btn);
+    const opacity = parseFloat(style.opacity);
+
+    ctx.save();
+    if (!Number.isNaN(opacity) && opacity < 1) {
+      ctx.globalAlpha = opacity;
+    }
+
+    if (style.backgroundColor && style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent') {
+      ctx.fillStyle = style.backgroundColor;
+      ctx.beginPath();
+      ctx.roundRect(btnX, btnY, btnRect.width, btnRect.height, 6);
+      ctx.fill();
+    }
+
+    const svg = btn.querySelector('svg');
+    if (svg) {
+      const svgRect = svg.getBoundingClientRect();
+      if (svgRect.width > 0 && svgRect.height > 0) {
+        const img = await loadSvgImage(svg, style.color, svgRect.width, svgRect.height);
+        if (img) {
+          const svgX = btnX + (svgRect.left - btnRect.left);
+          const svgY = btnY + (svgRect.top - btnRect.top);
+          ctx.drawImage(img, svgX, svgY, svgRect.width, svgRect.height);
+        }
+      }
+
+      const span = btn.querySelector('span');
+      if (span) {
+        const spanRect = span.getBoundingClientRect();
+        const text = span.textContent?.trim();
+        if (spanRect.width > 0 && text) {
+          ctx.fillStyle = style.color;
+          ctx.font = `500 12px system-ui, -apple-system, sans-serif`;
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'left';
+          ctx.fillText(text, btnX + (spanRect.left - btnRect.left), headerHeight / 2);
+        }
+      }
+    } else {
+      const text = btn.textContent?.trim();
+      if (text) {
+        ctx.fillStyle = style.color;
+        ctx.font = `500 12px system-ui, -apple-system, sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText(text, btnX + btnRect.width / 2, headerHeight / 2);
+      }
+    }
+
+    ctx.restore();
+  }
+}
+
+export async function captureDocumentAsPng({
   title,
   content,
   isDark,
   fontSize,
   centerAlign,
-}: CaptureOptions): void {
+}: CaptureOptions): Promise<void> {
   const dpr = Math.min(window.devicePixelRatio || 2, 2);
   const contentMaxWidth = 1024;
   const editorContainer = document.querySelector('.cm-editor');
@@ -115,14 +215,16 @@ export function captureDocumentAsPng({
   ctx.lineTo(canvasWidth, headerHeight - 0.5);
   ctx.stroke();
 
+  const now = new Date();
+  const dateLabel = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}.`;
+
   ctx.fillStyle = mutedColor;
   ctx.font = `500 12px system-ui, -apple-system, sans-serif`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillText(title || 'Untitled', paddingX, headerHeight / 2);
+  ctx.fillText(dateLabel, paddingX, headerHeight / 2);
 
-  ctx.textAlign = 'right';
-  ctx.fillText('Gitdeulda', canvasWidth - paddingX, headerHeight / 2);
+  await drawToolbar(ctx, canvasWidth, paddingX, headerHeight);
 
   // Body text
   ctx.fillStyle = textColor;

@@ -79,7 +79,7 @@ export function EditorTopBar({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div data-capture-toolbar className="flex items-center gap-1.5 shrink-0">
           {signedIn ? (
             <>
               <button
