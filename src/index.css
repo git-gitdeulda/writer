@@ -57,6 +57,10 @@
   caret-color: currentColor;
 }
 
+.cm-editor .cm-line {
+  padding-bottom: 0.2em;
+}
+
 .typewriter-mode .cm-editor .cm-content,
 .typewriter-mode .cm-editor .cm-line {
   text-align: center;
