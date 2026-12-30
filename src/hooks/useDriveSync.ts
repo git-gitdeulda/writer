@@ -22,10 +22,16 @@ export function useDriveSync() {
     }
   };
 
-  const handleGoogleSignOut = () => {
+  const handleGoogleSignOut = async () => {
     signOutGoogle();
     setSignedIn(false);
     setSaveState('saved');
+    const cloudFolders = await db.folders.filter((f) => f.storage === 'cloud').toArray();
+    const cloudFolderIds = cloudFolders.map((f) => f.id);
+    if (cloudFolderIds.length > 0) {
+      await db.sheets.where('folderId').anyOf(cloudFolderIds).delete();
+      await db.folders.bulkDelete(cloudFolderIds);
+    }
   };
 
   const handleManualSync = async () => {

@@ -114,6 +114,62 @@ export function App() {
       [selectedFolderId]
     ) ?? [];
 
+  const handleSignInAndMigrateActive = async () => {
+    if (selectedSheetId) {
+      const activeSheet = await db.sheets.get(selectedSheetId);
+      if (activeSheet) {
+        const currentFolder = await db.folders.get(activeSheet.folderId);
+        if (!currentFolder || currentFolder.storage !== 'cloud') {
+          const inboxFolder = await db.folders.get('inbox');
+          if (!inboxFolder) {
+            const now = Date.now();
+            await db.folders.add({
+              id: 'inbox',
+              name: 'Inbox',
+              storage: 'cloud',
+              createdAt: now,
+              updatedAt: now,
+            });
+          } else if (inboxFolder.storage !== 'cloud') {
+            await db.folders.update('inbox', { storage: 'cloud' });
+          }
+
+          await db.sheets.update(activeSheet.id, {
+            folderId: 'inbox',
+            syncStatus: 'pending',
+            updatedAt: Date.now(),
+          });
+          setSelectedFolderId('inbox');
+        }
+      }
+    }
+    await handleGoogleSignIn();
+  };
+
+  const handleSignOutAndSwitchToLocal = async () => {
+    await handleGoogleSignOut();
+    const localFolders = await db.folders.filter((f) => f.storage !== 'cloud').toArray();
+    if (localFolders.length > 0) {
+      const targetFolder = localFolders[0];
+      setSelectedFolderId(targetFolder.id);
+      const localSheets = await db.sheets
+        .where('folderId')
+        .equals(targetFolder.id)
+        .reverse()
+        .sortBy('updatedAt');
+      if (localSheets.length > 0) {
+        setSelectedSheetId(localSheets[0].id);
+        setDraftContent(localSheets[0].content);
+      } else {
+        setSelectedSheetId(null);
+        setDraftContent('');
+      }
+    } else {
+      setSelectedSheetId(null);
+      setDraftContent('');
+    }
+  };
+
   const handleSelectSheet = async (sheetId: string) => {
     const sheet = await db.sheets.get(sheetId);
     if (!sheet) return;
@@ -333,8 +389,8 @@ export function App() {
             fontOffset={fontOffset}
             onToggleLeft={() => setLeftOpen((v) => !v)}
             onManualSync={handleManualSync}
-            onSignIn={handleGoogleSignIn}
-            onSignOut={handleGoogleSignOut}
+            onSignIn={handleSignInAndMigrateActive}
+            onSignOut={handleSignOutAndSwitchToLocal}
             onToggleFocus={() => setFocusMode((f) => !f)}
             onToggleTypewriter={() => setTypewriterMode((t) => !t)}
             onExportSigil={handleExportSigil}

@@ -62,6 +62,19 @@ export class GitdeuldaDB extends Dexie {
             }
           });
       });
+    this.version(5)
+      .stores({
+        folders: 'id, name, storage, createdAt, updatedAt',
+        sheets: 'id, folderId, filename, updatedAt, syncStatus',
+        deletedDriveFiles: 'driveId, deletedAt',
+      })
+      .upgrade((tx) => {
+        return tx
+          .table('folders')
+          .where('id')
+          .equals('inbox')
+          .modify({ storage: 'cloud' });
+      });
   }
 }
 
@@ -75,7 +88,7 @@ export async function ensureDefaultData(): Promise<void> {
   if (folderCount === 0) {
     const now = Date.now();
     await db.folders.bulkAdd([
-      { id: 'inbox', name: 'Inbox', storage: 'local', createdAt: now, updatedAt: now },
+      { id: 'inbox', name: 'Inbox', storage: 'cloud', createdAt: now, updatedAt: now },
       { id: 'short-stories', name: 'Short Stories', storage: 'local', createdAt: now, updatedAt: now },
       { id: 'essays', name: 'Essays', storage: 'local', createdAt: now, updatedAt: now },
     ]);
