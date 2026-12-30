@@ -399,7 +399,6 @@ export function App() {
               setFontOffset((o) => Math.min(5, Math.max(-2, o + delta)))
             }
             onToggleTheme={() => setIsDark((d) => !d)}
-            onQuickNote={() => handleCreateSheet('inbox')}
           />
 
           {/* CodeMirror 6 Editor Area (responsive up to 1024px inside main so sidebars never clip text) */}

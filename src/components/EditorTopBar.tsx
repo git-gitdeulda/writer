@@ -1,5 +1,4 @@
 import {
-  FilePlus,
   PanelLeft,
   Sun,
   Moon,
@@ -32,7 +31,6 @@ interface EditorTopBarProps {
   onCaptureImage: () => void;
   onFontOffsetChange: (delta: number) => void;
   onToggleTheme: () => void;
-  onQuickNote: () => void;
 }
 
 export function EditorTopBar({
@@ -52,7 +50,6 @@ export function EditorTopBar({
   onCaptureImage,
   onFontOffsetChange,
   onToggleTheme,
-  onQuickNote,
 }: EditorTopBarProps) {
   return (
     <header className="h-12 border-b border-zinc-100 dark:border-zinc-900 shrink-0 sticky top-0 z-20 bg-[#fdfcf8] dark:bg-[#131311]">
@@ -109,13 +106,6 @@ export function EditorTopBar({
               <span className="hidden sm:inline">Sign in</span>
             </button>
           )}
-          <button
-            onClick={onQuickNote}
-            title="Quick Note in Inbox"
-            className="lg:hidden p-1.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500"
-          >
-            <FilePlus className="w-4 h-4" />
-          </button>
           <button
             onClick={onToggleFocus}
             title="Focus Mode (Dim surrounding lines)"
