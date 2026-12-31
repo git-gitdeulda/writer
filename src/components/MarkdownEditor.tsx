@@ -258,12 +258,22 @@ export function MarkdownEditor({
                 head === line.to &&
                 prevLine.text.trim() !== '---'
               ) {
-                queueMicrotask(() => {
-                  update.view.dispatch({
-                    changes: { from: line.to, to: line.to, insert: '\n' },
-                    selection: { anchor: line.to + 1 },
-                    scrollIntoView: true,
-                  });
+                if (hrRafId !== null) {
+                  cancelAnimationFrame(hrRafId);
+                }
+                hrRafId = requestAnimationFrame(() => {
+                  hrRafId = null;
+                  const currentView = viewRef.current;
+                  if (!currentView || currentView.composing) return;
+                  const currentHead = currentView.state.selection.main.head;
+                  const currentLine = currentView.state.doc.lineAt(currentHead);
+                  if (currentLine.text.trim() === '---' && currentHead === currentLine.to) {
+                    currentView.dispatch({
+                      changes: { from: currentLine.to, to: currentLine.to, insert: '\n' },
+                      selection: { anchor: currentLine.to + 1 },
+                      scrollIntoView: true,
+                    });
+                  }
                 });
               }
             }
@@ -272,6 +282,7 @@ export function MarkdownEditor({
       ],
     });
 
+    let hrRafId: number | null = null;
     const view = new EditorView({
       state,
       parent: containerRef.current,
@@ -281,6 +292,9 @@ export function MarkdownEditor({
     view.focus();
 
     return () => {
+      if (hrRafId !== null) {
+        cancelAnimationFrame(hrRafId);
+      }
       view.destroy();
       viewRef.current = null;
     };
