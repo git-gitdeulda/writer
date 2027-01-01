@@ -240,8 +240,8 @@ export function App() {
     }
   };
 
-  const handleDeleteSheet = async (sheetId: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDeleteSheet = async (sheetId: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     const target = await db.sheets.get(sheetId);
     await db.sheets.delete(sheetId);
 

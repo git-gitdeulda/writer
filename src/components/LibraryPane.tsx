@@ -12,6 +12,7 @@ import {
 import type { Folder, Sheet } from '../db';
 import { extractAutoTitle, formatTimestamp } from '../utils/textStats';
 import { StatsPane } from './StatsPane';
+import { HoldToDeleteButton } from './HoldToDeleteButton';
 
 interface LibraryPaneProps {
   leftOpen: boolean;
@@ -27,7 +28,7 @@ interface LibraryPaneProps {
   onDeleteFolder: (folderId: string, folderName: string, e: React.MouseEvent) => void;
   onSelectSheet: (sheetId: string) => void;
   onCreateSheet: (folderId: string) => void;
-  onDeleteSheet: (sheetId: string, e: React.MouseEvent) => void;
+  onDeleteSheet: (sheetId: string, e?: React.MouseEvent) => void;
   onRenameSheet: (sheetId: string, newTitle: string) => void;
 }
 
@@ -275,13 +276,10 @@ export function LibraryPane({
                         >
                           <Pencil className="w-3 h-3" />
                         </button>
-                        <button
-                          onClick={(e) => onDeleteSheet(sheet.id, e)}
-                          title="Delete"
-                          className="p-0.5 hover:text-red-500"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
+                        <HoldToDeleteButton
+                          onDelete={() => onDeleteSheet(sheet.id)}
+                          title="Hold to delete"
+                        />
                       </div>
                     </>
                   )}
