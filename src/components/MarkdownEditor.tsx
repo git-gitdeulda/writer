@@ -332,6 +332,28 @@ export function MarkdownEditor({
     }
   }, [typewriterMode]);
 
+  useEffect(() => {
+    let rafId: number | null = null;
+    const triggerRepaint = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        if (viewRef.current) {
+          viewRef.current.requestMeasure();
+        }
+      });
+    };
+
+    document.addEventListener('visibilitychange', triggerRepaint);
+    window.addEventListener('pageshow', triggerRepaint);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', triggerRepaint);
+      window.removeEventListener('pageshow', triggerRepaint);
+    };
+  }, []);
+
   return (
     <div
       ref={containerRef}
